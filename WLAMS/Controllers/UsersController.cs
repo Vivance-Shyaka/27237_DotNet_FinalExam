@@ -1,32 +1,35 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 using WLAMS.Data;
 using WLAMS.Models;
 
 namespace WLAMS.Controllers
 {
-    // FR-8.1 add / edit / deactivate / delete users, FR-8.2 assign roles
     [Authorize(Roles = "Administrator")]
     public class UsersController : Controller
     {
-        private readonly AppDbContext _db;
+        private readonly Db _db;
 
-        public UsersController(AppDbContext db)
+        public UsersController(Db db)
         {
             _db = db;
         }
 
         private async Task LoadRoles(int? selected = null)
         {
-            List<Role> roles = await _db.Roles.OrderBy(r => r.RoleId).ToListAsync();
+            var roles = await _db.ListAsync("SELECT RoleId, RoleName FROM Roles ORDER BY RoleId", Mappers.Role);
             ViewBag.Roles = new SelectList(roles, "RoleId", "RoleName", selected);
+        }
+
+        private Task<User> Find(int id)
+        {
+            return _db.FirstAsync(Mappers.UserSql + "WHERE u.UserId = @id", Mappers.User, ("@id", id));
         }
 
         public async Task<IActionResult> Index()
         {
-            List<User> users = await _db.Users.Include(u => u.Role).OrderBy(u => u.FullName).ToListAsync();
+            var users = await _db.ListAsync(Mappers.UserSql + "ORDER BY u.FullName", Mappers.User);
             return View(users);
         }
 
@@ -40,13 +43,15 @@ namespace WLAMS.Controllers
         [HttpPost]
         public async Task<IActionResult> Create(UserFormViewModel model)
         {
-            // On create the password is required
             if (string.IsNullOrEmpty(model.Password))
                 ModelState.AddModelError("Password", "Password is required");
 
             string email = (model.Email ?? "").Trim().ToLower();
-            if (ModelState.IsValid && await _db.Users.AnyAsync(u => u.Email == email))
-                ModelState.AddModelError("Email", "This email is already registered.");
+            if (ModelState.IsValid)
+            {
+                int existing = await _db.CountAsync("SELECT COUNT(*) FROM Users WHERE Email = @email", ("@email", email));
+                if (existing > 0) ModelState.AddModelError("Email", "This email is already registered.");
+            }
 
             if (!ModelState.IsValid)
             {
@@ -54,17 +59,12 @@ namespace WLAMS.Controllers
                 return View(model);
             }
 
-            User user = new User
-            {
-                FullName = model.FullName.Trim(),
-                Email = email,
-                PasswordHash = Helpers.Hash(model.Password),
-                RoleId = model.RoleId,
-                IsActive = model.IsActive,
-                CreatedAt = DateTime.Now
-            };
-            _db.Users.Add(user);
-            await _db.SaveChangesAsync();
+            await _db.ExecuteAsync(
+                @"INSERT INTO Users (FullName, Email, PasswordHash, RoleId, IsActive)
+                  VALUES (@name, @email, @hash, @roleId, @active)",
+                ("@name", model.FullName.Trim()), ("@email", email), ("@hash", Helpers.Hash(model.Password)),
+                ("@roleId", model.RoleId), ("@active", model.IsActive ? 1 : 0));
+
             TempData["Success"] = "User created.";
             return RedirectToAction("Index");
         }
@@ -72,17 +72,14 @@ namespace WLAMS.Controllers
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            User user = await _db.Users.FindAsync(id);
+            User user = await Find(id);
             if (user == null) return NotFound();
 
             await LoadRoles(user.RoleId);
             return View(new UserFormViewModel
             {
-                UserId = user.UserId,
-                FullName = user.FullName,
-                Email = user.Email,
-                RoleId = user.RoleId,
-                IsActive = user.IsActive
+                UserId = user.UserId, FullName = user.FullName, Email = user.Email,
+                RoleId = user.RoleId, IsActive = user.IsActive
             });
         }
 
@@ -90,19 +87,21 @@ namespace WLAMS.Controllers
         public async Task<IActionResult> Edit(int id, UserFormViewModel model)
         {
             if (id != model.UserId) return NotFound();
-
-            string email = (model.Email ?? "").Trim().ToLower();
-            if (ModelState.IsValid && await _db.Users.AnyAsync(u => u.Email == email && u.UserId != id))
-                ModelState.AddModelError("Email", "This email is already used by another user.");
-
-            User user = await _db.Users.FindAsync(id);
+            User user = await Find(id);
             if (user == null) return NotFound();
 
-            // The administrator must not remove his own admin rights or deactivate himself
-            if (ModelState.IsValid && user.UserId == User.GetUserId())
+            string email = (model.Email ?? "").Trim().ToLower();
+            if (ModelState.IsValid)
             {
-                Role adminRole = await _db.Roles.FirstAsync(r => r.RoleName == "Administrator");
-                if (model.RoleId != adminRole.RoleId || !model.IsActive)
+                int existing = await _db.CountAsync(
+                    "SELECT COUNT(*) FROM Users WHERE Email = @email AND UserId <> @id", ("@email", email), ("@id", id));
+                if (existing > 0) ModelState.AddModelError("Email", "This email is already used by another user.");
+            }
+
+            // The administrator cannot remove his own access
+            if (ModelState.IsValid && id == User.GetUserId())
+            {
+                if (user.RoleName != "Administrator" || model.RoleId != user.RoleId || !model.IsActive)
                     ModelState.AddModelError("", "You cannot change your own role or deactivate your own account.");
             }
 
@@ -112,41 +111,35 @@ namespace WLAMS.Controllers
                 return View(model);
             }
 
-            user.FullName = model.FullName.Trim();
-            user.Email = email;
-            user.RoleId = model.RoleId;
-            user.IsActive = model.IsActive;
-            if (!string.IsNullOrEmpty(model.Password))
-                user.PasswordHash = Helpers.Hash(model.Password);
+            string hash = string.IsNullOrEmpty(model.Password) ? user.PasswordHash : Helpers.Hash(model.Password);
+            await _db.ExecuteAsync(
+                @"UPDATE Users SET FullName = @name, Email = @email, PasswordHash = @hash, RoleId = @roleId, IsActive = @active
+                  WHERE UserId = @id",
+                ("@name", model.FullName.Trim()), ("@email", email), ("@hash", hash),
+                ("@roleId", model.RoleId), ("@active", model.IsActive ? 1 : 0), ("@id", id));
 
-            await _db.SaveChangesAsync();
             TempData["Success"] = "User updated.";
             return RedirectToAction("Index");
         }
 
-        // Activate / deactivate with one click
         [HttpPost]
         public async Task<IActionResult> ToggleActive(int id)
         {
-            User user = await _db.Users.FindAsync(id);
-            if (user == null) return NotFound();
-
-            if (user.UserId == User.GetUserId())
+            if (id == User.GetUserId())
             {
                 TempData["Error"] = "You cannot deactivate your own account.";
                 return RedirectToAction("Index");
             }
 
-            user.IsActive = !user.IsActive;
-            await _db.SaveChangesAsync();
-            TempData["Success"] = user.IsActive ? "User activated." : "User deactivated.";
+            await _db.ExecuteAsync("UPDATE Users SET IsActive = 1 - IsActive WHERE UserId = @id", ("@id", id));
+            TempData["Success"] = "User status changed.";
             return RedirectToAction("Index");
         }
 
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
-            User user = await _db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.UserId == id);
+            User user = await Find(id);
             if (user == null) return NotFound();
             return View(user);
         }
@@ -154,27 +147,23 @@ namespace WLAMS.Controllers
         [HttpPost, ActionName("Delete")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            User user = await _db.Users.FindAsync(id);
-            if (user == null) return NotFound();
-
-            if (user.UserId == User.GetUserId())
+            if (id == User.GetUserId())
             {
                 TempData["Error"] = "You cannot delete your own account.";
                 return RedirectToAction("Index");
             }
 
-            // A user who owns courses, enrolments or attempts cannot be deleted: deactivate him instead
-            bool hasData = await _db.Courses.AnyAsync(c => c.InstructorId == id)
-                        || await _db.Enrollments.AnyAsync(e => e.LearnerId == id)
-                        || await _db.Attempts.AnyAsync(a => a.LearnerId == id);
-            if (hasData)
+            int related = await _db.CountAsync(
+                @"SELECT (SELECT COUNT(*) FROM Courses WHERE InstructorId = @id)
+                       + (SELECT COUNT(*) FROM Enrollments WHERE LearnerId = @id)
+                       + (SELECT COUNT(*) FROM Attempts WHERE LearnerId = @id)", ("@id", id));
+            if (related > 0)
             {
-                TempData["Error"] = "This user has courses, enrolments or quiz attempts, so he cannot be deleted. Deactivate the account instead.";
+                TempData["Error"] = "This user has courses, enrolments or quiz attempts and cannot be deleted. Deactivate the account instead.";
                 return RedirectToAction("Index");
             }
 
-            _db.Users.Remove(user);
-            await _db.SaveChangesAsync();
+            await _db.ExecuteAsync("DELETE FROM Users WHERE UserId = @id", ("@id", id));
             TempData["Success"] = "User deleted.";
             return RedirectToAction("Index");
         }

@@ -51,6 +51,12 @@ namespace WLAMS.Data
             CreatedAt = r.GetDateTime("CreatedAt")
         };
 
+        public static Role Role(MySqlDataReader r) => new Role
+        {
+            RoleId = r.GetInt32("RoleId"),
+            RoleName = r.GetString("RoleName")
+        };
+
         public static Category Category(MySqlDataReader r) => new Category
         {
             CategoryId = r.GetInt32("CategoryId"),

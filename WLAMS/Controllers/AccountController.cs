@@ -3,23 +3,20 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using WLAMS.Data;
 using WLAMS.Models;
 
 namespace WLAMS.Controllers
 {
-    // FR-1.1 register, FR-1.2 login / logout, FR-1.4 profile
     public class AccountController : Controller
     {
-        private readonly AppDbContext _db;
+        private readonly Db _db;
 
-        public AccountController(AppDbContext db)
+        public AccountController(Db db)
         {
             _db = db;
         }
 
-        // ---------- Register (FR-1.1) ----------
         [HttpGet]
         public IActionResult Register()
         {
@@ -32,34 +29,23 @@ namespace WLAMS.Controllers
             if (!ModelState.IsValid) return View(model);
 
             string email = model.Email.Trim().ToLower();
-
-            // Duplicate check: one email = one account
-            if (await _db.Users.AnyAsync(u => u.Email == email))
+            int existing = await _db.CountAsync("SELECT COUNT(*) FROM Users WHERE Email = @email", ("@email", email));
+            if (existing > 0)
             {
                 ModelState.AddModelError("Email", "This email is already registered.");
                 return View(model);
             }
 
-            // A new user is always a Learner. The Administrator can change the role later (FR-8.2).
-            Role learnerRole = await _db.Roles.FirstAsync(r => r.RoleName == "Learner");
-
-            User user = new User
-            {
-                FullName = model.FullName.Trim(),
-                Email = email,
-                PasswordHash = Helpers.Hash(model.Password),
-                RoleId = learnerRole.RoleId,
-                IsActive = true,
-                CreatedAt = DateTime.Now
-            };
-            _db.Users.Add(user);
-            await _db.SaveChangesAsync();
+            // New accounts are Learners; the administrator can change the role later
+            await _db.ExecuteAsync(
+                @"INSERT INTO Users (FullName, Email, PasswordHash, RoleId, IsActive)
+                  VALUES (@name, @email, @hash, (SELECT RoleId FROM Roles WHERE RoleName = 'Learner'), 1)",
+                ("@name", model.FullName.Trim()), ("@email", email), ("@hash", Helpers.Hash(model.Password)));
 
             TempData["Success"] = "Your account was created. You can now log in.";
             return RedirectToAction("Login");
         }
 
-        // ---------- Login (FR-1.2) ----------
         [HttpGet]
         public IActionResult Login(string returnUrl = null)
         {
@@ -74,9 +60,8 @@ namespace WLAMS.Controllers
             if (!ModelState.IsValid) return View(model);
 
             string email = model.Email.Trim().ToLower();
-            User user = await _db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Email == email);
+            User user = await _db.FirstAsync(Mappers.UserSql + "WHERE u.Email = @email", Mappers.User, ("@email", email));
 
-            // Same message for "no such email" and "wrong password" (does not help attackers)
             if (user == null || user.PasswordHash != Helpers.Hash(model.Password))
             {
                 ModelState.AddModelError("", "Wrong email or password.");
@@ -107,51 +92,44 @@ namespace WLAMS.Controllers
             return View();
         }
 
-        // ---------- Profile (FR-1.4) ----------
         [Authorize]
         [HttpGet]
         public async Task<IActionResult> Profile()
         {
-            User user = await _db.Users.Include(u => u.Role).FirstAsync(u => u.UserId == User.GetUserId());
-            ProfileViewModel model = new ProfileViewModel
-            {
-                FullName = user.FullName,
-                Email = user.Email,
-                RoleName = user.Role.RoleName
-            };
-            return View(model);
+            User user = await _db.FirstAsync(Mappers.UserSql + "WHERE u.UserId = @id", Mappers.User, ("@id", User.GetUserId()));
+            return View(new ProfileViewModel { FullName = user.FullName, Email = user.Email, RoleName = user.RoleName });
         }
 
         [Authorize]
         [HttpPost]
         public async Task<IActionResult> Profile(ProfileViewModel model)
         {
-            User user = await _db.Users.Include(u => u.Role).FirstAsync(u => u.UserId == User.GetUserId());
+            User user = await _db.FirstAsync(Mappers.UserSql + "WHERE u.UserId = @id", Mappers.User, ("@id", User.GetUserId()));
             model.Email = user.Email;
-            model.RoleName = user.Role.RoleName;
+            model.RoleName = user.RoleName;
             if (!ModelState.IsValid) return View(model);
 
             user.FullName = model.FullName.Trim();
             if (!string.IsNullOrEmpty(model.NewPassword))
                 user.PasswordHash = Helpers.Hash(model.NewPassword);
 
-            await _db.SaveChangesAsync();
-            await SignInUser(user);   // refresh the cookie so the new name is shown
+            await _db.ExecuteAsync("UPDATE Users SET FullName = @name, PasswordHash = @hash WHERE UserId = @id",
+                ("@name", user.FullName), ("@hash", user.PasswordHash), ("@id", user.UserId));
+            await SignInUser(user);
 
             TempData["Success"] = "Your profile was updated.";
             return RedirectToAction("Profile");
         }
 
-        // Creates the login cookie. The cookie holds the id, name and role of the user.
         private async Task SignInUser(User user)
         {
-            List<Claim> claims = new List<Claim>
+            var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
                 new Claim(ClaimTypes.Name, user.FullName),
-                new Claim(ClaimTypes.Role, user.Role.RoleName)
+                new Claim(ClaimTypes.Role, user.RoleName)
             };
-            ClaimsIdentity identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
         }
     }
