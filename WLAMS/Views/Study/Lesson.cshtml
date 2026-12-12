@@ -1,0 +1,60 @@
+@model LessonViewModel
+@{
+    ViewData["Title"] = Model.Lesson.Title;
+    string content = Model.Lesson.Content ?? "";
+    bool isLink = content.StartsWith("http://") || content.StartsWith("https://");
+}
+<div class="page-title">
+    <small class="text-muted">
+        <a asp-action="Index" asp-route-courseId="@Model.Course.CourseId">@Model.Course.Title</a> &gt; @Model.Lesson.Module.Title
+    </small>
+    <h2>@Model.Lesson.Title <span class="badge bg-light text-dark border fs-6">@Model.Lesson.LessonType</span></h2>
+    <div class="progress" style="height:10px"><div class="progress-bar" style="width:@(Model.Percent)%"></div></div>
+    <small class="text-muted">Course progress: @Model.Percent%</small>
+</div>
+
+<div class="card mb-3"><div class="card-body">
+    @if (Model.Lesson.LessonType != "Text" && isLink)
+    {
+        <p>This lesson is a @Model.Lesson.LessonType.ToLower(). Open it here:</p>
+        <a href="@content" target="_blank" rel="noopener" class="btn btn-primary">Open the @Model.Lesson.LessonType.ToLower()</a>
+        <p class="mt-2 text-muted small">@content</p>
+    }
+    else
+    {
+        <div style="white-space: pre-wrap">@content</div>
+    }
+</div></div>
+
+<div class="d-flex justify-content-between">
+    <div>
+        @if (Model.PreviousLessonId != null)
+        {
+            <a asp-action="Lesson" asp-route-id="@Model.PreviousLessonId" class="btn btn-outline-secondary">&laquo; Previous</a>
+        }
+    </div>
+    <div>
+        @if (Model.Completed)
+        {
+            <span class="badge bg-success fs-6 me-2">Completed</span>
+            @if (Model.NextLessonId != null)
+            {
+                <a asp-action="Lesson" asp-route-id="@Model.NextLessonId" class="btn btn-primary">Next &raquo;</a>
+            }
+            else
+            {
+                <a asp-action="Index" asp-route-courseId="@Model.Course.CourseId" class="btn btn-primary">Back to the course</a>
+            }
+        }
+        else
+        {
+            <form asp-action="Complete" asp-route-id="@Model.Lesson.LessonId" method="post" class="d-inline">
+                <button type="submit" class="btn btn-success">Mark as complete</button>
+            </form>
+            @if (Model.NextLessonId != null)
+            {
+                <a asp-action="Lesson" asp-route-id="@Model.NextLessonId" class="btn btn-outline-primary">Skip &raquo;</a>
+            }
+        }
+    </div>
+</div>

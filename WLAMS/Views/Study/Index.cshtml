@@ -1,0 +1,59 @@
+@model StudyViewModel
+@{
+    ViewData["Title"] = Model.Course.Title;
+}
+<div class="page-title">
+    <h2>@Model.Course.Title</h2>
+    <div class="progress mb-1" style="height:22px"><div class="progress-bar" style="width:@(Model.Percent)%">@Model.Percent%</div></div>
+    <small class="text-muted">@Model.Done of @Model.Total lessons completed</small>
+    @if (Model.ContinueLessonId != null)
+    {
+        <div class="mt-2">
+            <a asp-action="Lesson" asp-route-id="@Model.ContinueLessonId" class="btn btn-success">@(Model.Enrollment.LastLessonId == null ? "Start learning" : "Continue where you stopped")</a>
+        </div>
+    }
+</div>
+
+@foreach (var m in Model.Course.Modules.OrderBy(m => m.SortOrder))
+{
+    <div class="card mb-2"><div class="card-body">
+        <h5>@m.SortOrder. @m.Title</h5>
+        <ul class="list-group list-group-flush">
+        @foreach (var l in m.Lessons.OrderBy(l => l.SortOrder))
+        {
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <a asp-action="Lesson" asp-route-id="@l.LessonId">@l.Title</a>
+                <span>
+                    <span class="badge bg-light text-dark border">@l.LessonType</span>
+                    @if (Model.CompletedLessonIds.Contains(l.LessonId)) { <span class="badge bg-success">Completed</span> }
+                </span>
+            </li>
+        }
+        @if (!m.Lessons.Any()) { <li class="list-group-item text-muted">No lessons yet.</li> }
+        </ul>
+    </div></div>
+}
+@if (!Model.Course.Modules.Any()) { <p class="text-muted">The instructor has not added any lesson yet.</p> }
+
+<h4 class="mt-4">Quizzes</h4>
+<div class="card"><ul class="list-group list-group-flush">
+@foreach (var q in Model.Quizzes)
+{
+    int used = Model.AttemptsUsed[q.QuizId];
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+        <span>
+            <strong>@q.Title</strong><br />
+            <small class="text-muted">
+                Passing mark: @q.PassingMark |
+                @(q.TimeLimitMinutes == null ? "No time limit" : q.TimeLimitMinutes + " minutes") |
+                Attempts used: @used / @q.MaxAttempts
+            </small>
+        </span>
+        <form asp-controller="TakeQuiz" asp-action="Start" asp-route-quizId="@q.QuizId" method="post">
+            <button type="submit" class="btn btn-primary btn-sm" disabled="@(used >= q.MaxAttempts)">Start quiz</button>
+        </form>
+    </li>
+}
+@if (!Model.Quizzes.Any()) { <li class="list-group-item text-muted">No quiz is available for this course.</li> }
+</ul></div>
+<a asp-controller="Enrollments" asp-action="MyCourses" class="btn btn-secondary mt-3">Back to my courses</a>
