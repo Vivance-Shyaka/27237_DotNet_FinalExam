@@ -1,0 +1,75 @@
+@model TakeQuizViewModel
+@{
+    ViewData["Title"] = Model.Quiz.Title;
+    int number = 0;
+}
+<h2 class="page-title">@Model.Quiz.Title</h2>
+
+@if (Model.SecondsLeft != null)
+{
+    <div class="alert alert-warning timer-box">
+        Time left: <strong id="timer">--:--</strong> (the quiz is submitted automatically when the time ends)
+    </div>
+}
+
+<form id="quizForm" asp-action="Submit" asp-route-attemptId="@Model.Attempt.AttemptId" method="post"
+      onsubmit="return confirm('Do you want to submit your answers now?');">
+    @foreach (var q in Model.Questions)
+    {
+        number++;
+        <div class="card mb-3"><div class="card-body">
+            <h6>Question @number <span class="badge bg-secondary">@q.Marks mark(s)</span></h6>
+            <p>@q.QuestionText</p>
+
+            @if (q.QuestionType == "MultipleChoice")
+            {
+                <div class="form-check"><input class="form-check-input" type="radio" name="answer_@q.QuestionId" value="A" id="q@(q.QuestionId)A" /><label class="form-check-label" for="q@(q.QuestionId)A">A) @q.OptionA</label></div>
+                <div class="form-check"><input class="form-check-input" type="radio" name="answer_@q.QuestionId" value="B" id="q@(q.QuestionId)B" /><label class="form-check-label" for="q@(q.QuestionId)B">B) @q.OptionB</label></div>
+                <div class="form-check"><input class="form-check-input" type="radio" name="answer_@q.QuestionId" value="C" id="q@(q.QuestionId)C" /><label class="form-check-label" for="q@(q.QuestionId)C">C) @q.OptionC</label></div>
+                <div class="form-check"><input class="form-check-input" type="radio" name="answer_@q.QuestionId" value="D" id="q@(q.QuestionId)D" /><label class="form-check-label" for="q@(q.QuestionId)D">D) @q.OptionD</label></div>
+            }
+            else if (q.QuestionType == "TrueFalse")
+            {
+                <div class="form-check"><input class="form-check-input" type="radio" name="answer_@q.QuestionId" value="True" id="q@(q.QuestionId)T" /><label class="form-check-label" for="q@(q.QuestionId)T">True</label></div>
+                <div class="form-check"><input class="form-check-input" type="radio" name="answer_@q.QuestionId" value="False" id="q@(q.QuestionId)F" /><label class="form-check-label" for="q@(q.QuestionId)F">False</label></div>
+            }
+            else
+            {
+                <textarea name="answer_@q.QuestionId" class="form-control" rows="3" maxlength="500" placeholder="Write your answer here"></textarea>
+            }
+        </div></div>
+    }
+    <button type="submit" class="btn btn-primary btn-lg">Submit quiz</button>
+</form>
+
+@section Scripts {
+    @if (Model.SecondsLeft != null)
+    {
+        <script>
+            // Countdown timer (FR-6.2). When it reaches 0 the form is submitted automatically.
+            var secondsLeft = @Model.SecondsLeft;
+            var timerBox = document.getElementById("timer");
+
+            function showTime() {
+                var m = Math.floor(secondsLeft / 60);
+                var s = secondsLeft % 60;
+                timerBox.textContent = (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+            }
+            showTime();
+
+            var countdown = setInterval(function () {
+                secondsLeft--;
+                if (secondsLeft <= 0) {
+                    secondsLeft = 0;
+                    showTime();
+                    clearInterval(countdown);
+                    document.getElementById("quizForm").submit();   // submit() does not ask the confirmation
+                } else {
+                    showTime();
+                }
+            }, 1000);
+
+            if (secondsLeft === 0) { document.getElementById("quizForm").submit(); }
+        </script>
+    }
+}

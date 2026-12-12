@@ -143,4 +143,25 @@ namespace WLAMS.Models
         public int? NextLessonId { get; set; }
         public int Percent { get; set; }
     }
+
+    // The quiz page while a learner is answering (FR-6.2)
+    public class TakeQuizViewModel
+    {
+        public Attempt Attempt { get; set; }
+        public Quiz Quiz { get; set; }
+        public List<Question> Questions { get; set; } = new();
+        public int? SecondsLeft { get; set; }      // null = no time limit
+    }
+
+    // Score, pass / fail and the review of the answers (FR-6.5, FR-6.6)
+    public class QuizResultViewModel
+    {
+        public Attempt Attempt { get; set; }
+        public Quiz Quiz { get; set; }
+        public List<Question> Questions { get; set; } = new();
+        public Dictionary<int, Answer> Answers { get; set; } = new();
+        public int TotalMarks { get; set; }
+        public int AttemptsUsed { get; set; }
+        public bool CanRetake { get; set; }
+    }
 }

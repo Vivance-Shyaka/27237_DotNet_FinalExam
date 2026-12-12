@@ -1,0 +1,62 @@
+@model QuizResultViewModel
+@{
+    ViewData["Title"] = "Quiz result";
+    int number = 0;
+    Attempt a = Model.Attempt;
+}
+<h2 class="page-title">Result: @Model.Quiz.Title</h2>
+
+<div class="card mb-3"><div class="card-body text-center">
+    <h1 class="display-4">@a.Score / @Model.TotalMarks</h1>
+    @if (a.Passed == true)
+    {
+        <span class="badge bg-success fs-4">PASSED</span>
+    }
+    else
+    {
+        <span class="badge bg-danger fs-4">FAILED</span>
+    }
+    <p class="mt-3 mb-1 text-muted">Passing mark: @Model.Quiz.PassingMark | Attempts used: @Model.AttemptsUsed / @Model.Quiz.MaxAttempts</p>
+    @if (!a.IsFullyGraded)
+    {
+        <div class="alert alert-info mt-3 mb-0">
+            Some short answers are waiting for the instructor. This result may change after he grades them.
+        </div>
+    }
+</div></div>
+
+<h4>Review of your answers</h4>
+@foreach (var q in Model.Questions)
+{
+    number++;
+    Model.Answers.TryGetValue(q.QuestionId, out Answer given);
+    <div class="card mb-2"><div class="card-body">
+        <h6>Question @number <span class="badge bg-secondary">@q.Marks mark(s)</span>
+            @if (given != null && given.MarksAwarded != null)
+            {
+                <span class="badge @(given.MarksAwarded == q.Marks ? "bg-success" : given.MarksAwarded > 0 ? "bg-warning text-dark" : "bg-danger")">Got @given.MarksAwarded</span>
+            }
+            else
+            {
+                <span class="badge bg-info text-dark">Waiting for grading</span>
+            }
+        </h6>
+        <p>@q.QuestionText</p>
+        <p class="mb-1"><strong>Your answer:</strong> @(string.IsNullOrEmpty(given?.AnswerText) ? "(no answer)" : given.AnswerText)</p>
+        @if (q.QuestionType != "ShortAnswer")
+        {
+            <p class="mb-0"><strong>Correct answer:</strong> @q.CorrectAnswer</p>
+        }
+    </div></div>
+}
+
+<div class="mt-3">
+    @if (Model.CanRetake)
+    {
+        <form asp-action="Start" asp-route-quizId="@Model.Quiz.QuizId" method="post" class="d-inline">
+            <button type="submit" class="btn btn-primary">Retake the quiz</button>
+        </form>
+    }
+    <a asp-controller="Study" asp-action="Index" asp-route-courseId="@Model.Quiz.CourseId" class="btn btn-secondary">Back to the course</a>
+    <a asp-controller="Results" asp-action="Mine" class="btn btn-outline-primary">My results</a>
+</div>
