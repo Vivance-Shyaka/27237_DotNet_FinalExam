@@ -1,0 +1,9 @@
+@model Category
+@{
+    ViewData["Title"] = "Edit category";
+}
+<h2 class="page-title">Edit category</h2>
+<div class="card"><div class="card-body">
+    <form asp-action="Edit" asp-route-id="@Model.CategoryId" method="post"><partial name="_Form" model="Model" /></form>
+</div></div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

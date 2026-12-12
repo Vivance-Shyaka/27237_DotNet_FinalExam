@@ -1,0 +1,10 @@
+@model UserFormViewModel
+@{
+    ViewData["Title"] = "Edit user";
+}
+<h2 class="page-title">Edit user</h2>
+<p class="text-muted">Leave the password empty to keep the current password.</p>
+<div class="card"><div class="card-body">
+    <form asp-action="Edit" asp-route-id="@Model.UserId" method="post"><partial name="_Form" model="Model" /></form>
+</div></div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
