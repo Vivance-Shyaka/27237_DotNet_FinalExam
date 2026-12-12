@@ -1,28 +1,34 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using WLAMS.Data;
 using WLAMS.Models;
 
 namespace WLAMS.Controllers
 {
-    // FR-2.2 add lessons (text, video, document), FR-2.3 edit and delete lessons
     [Authorize(Roles = "Instructor")]
     public class LessonsController : Controller
     {
-        private readonly AppDbContext _db;
+        private readonly Db _db;
 
-        public LessonsController(AppDbContext db)
+        public LessonsController(Db db)
         {
             _db = db;
         }
 
-        // Finds the module and checks that its course belongs to the logged-in instructor
-        private async Task<Module> GetOwnModule(int moduleId)
+        // The module, only if its course belongs to the logged-in instructor
+        private Task<Module> GetOwnModule(int moduleId)
         {
-            int userId = User.GetUserId();
-            return await _db.Modules.Include(m => m.Course)
-                .FirstOrDefaultAsync(m => m.ModuleId == moduleId && m.Course.InstructorId == userId);
+            return _db.FirstAsync(
+                @"SELECT m.ModuleId, m.CourseId, m.Title, m.SortOrder
+                  FROM Modules m JOIN Courses c ON c.CourseId = m.CourseId
+                  WHERE m.ModuleId = @moduleId AND c.InstructorId = @userId",
+                Mappers.Module, ("@moduleId", moduleId), ("@userId", User.GetUserId()));
+        }
+
+        private Task<Lesson> Find(int id)
+        {
+            return _db.FirstAsync("SELECT LessonId, ModuleId, Title, LessonType, Content, SortOrder FROM Lessons WHERE LessonId = @id",
+                Mappers.Lesson, ("@id", id));
         }
 
         [HttpGet]
@@ -31,9 +37,9 @@ namespace WLAMS.Controllers
             Module module = await GetOwnModule(moduleId);
             if (module == null) return NotFound();
 
-            int next = (await _db.Lessons.Where(l => l.ModuleId == moduleId).MaxAsync(l => (int?)l.SortOrder) ?? 0) + 1;
+            int last = await _db.CountAsync("SELECT COALESCE(MAX(SortOrder), 0) FROM Lessons WHERE ModuleId = @moduleId", ("@moduleId", moduleId));
             ViewBag.ModuleTitle = module.Title;
-            return View(new Lesson { ModuleId = moduleId, SortOrder = next });
+            return View(new Lesson { ModuleId = moduleId, SortOrder = last + 1 });
         }
 
         [HttpPost]
@@ -47,9 +53,11 @@ namespace WLAMS.Controllers
                 return View(lesson);
             }
 
-            lesson.Title = lesson.Title.Trim();
-            _db.Lessons.Add(lesson);
-            await _db.SaveChangesAsync();
+            await _db.ExecuteAsync(
+                @"INSERT INTO Lessons (ModuleId, Title, LessonType, Content, SortOrder)
+                  VALUES (@moduleId, @title, @type, @content, @order)",
+                ("@moduleId", lesson.ModuleId), ("@title", lesson.Title.Trim()), ("@type", lesson.LessonType),
+                ("@content", lesson.Content), ("@order", lesson.SortOrder));
             TempData["Success"] = "Lesson added.";
             return RedirectToAction("Details", "Courses", new { id = module.CourseId });
         }
@@ -57,7 +65,7 @@ namespace WLAMS.Controllers
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            Lesson lesson = await _db.Lessons.FindAsync(id);
+            Lesson lesson = await Find(id);
             if (lesson == null) return NotFound();
             Module module = await GetOwnModule(lesson.ModuleId);
             if (module == null) return NotFound();
@@ -70,7 +78,7 @@ namespace WLAMS.Controllers
         public async Task<IActionResult> Edit(int id, [Bind("LessonId,Title,LessonType,Content,SortOrder")] Lesson model)
         {
             if (id != model.LessonId) return NotFound();
-            Lesson lesson = await _db.Lessons.FindAsync(id);
+            Lesson lesson = await Find(id);
             if (lesson == null) return NotFound();
             Module module = await GetOwnModule(lesson.ModuleId);
             if (module == null) return NotFound();
@@ -82,11 +90,10 @@ namespace WLAMS.Controllers
                 return View(model);
             }
 
-            lesson.Title = model.Title.Trim();
-            lesson.LessonType = model.LessonType;
-            lesson.Content = model.Content;
-            lesson.SortOrder = model.SortOrder;
-            await _db.SaveChangesAsync();
+            await _db.ExecuteAsync(
+                "UPDATE Lessons SET Title = @title, LessonType = @type, Content = @content, SortOrder = @order WHERE LessonId = @id",
+                ("@title", model.Title.Trim()), ("@type", model.LessonType), ("@content", model.Content),
+                ("@order", model.SortOrder), ("@id", id));
             TempData["Success"] = "Lesson updated.";
             return RedirectToAction("Details", "Courses", new { id = module.CourseId });
         }
@@ -94,7 +101,7 @@ namespace WLAMS.Controllers
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
-            Lesson lesson = await _db.Lessons.FindAsync(id);
+            Lesson lesson = await Find(id);
             if (lesson == null) return NotFound();
             if (await GetOwnModule(lesson.ModuleId) == null) return NotFound();
             return View(lesson);
@@ -103,13 +110,12 @@ namespace WLAMS.Controllers
         [HttpPost, ActionName("Delete")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            Lesson lesson = await _db.Lessons.FindAsync(id);
+            Lesson lesson = await Find(id);
             if (lesson == null) return NotFound();
             Module module = await GetOwnModule(lesson.ModuleId);
             if (module == null) return NotFound();
 
-            _db.Lessons.Remove(lesson);   // progress rows are deleted by the database (ON DELETE CASCADE)
-            await _db.SaveChangesAsync();
+            await _db.ExecuteAsync("DELETE FROM Lessons WHERE LessonId = @id", ("@id", id));
             TempData["Success"] = "Lesson deleted.";
             return RedirectToAction("Details", "Courses", new { id = module.CourseId });
         }

@@ -96,6 +96,7 @@ namespace WLAMS.Models
 
     public class LearnerProgressRow
     {
+        public int EnrollmentId { get; set; }
         public string LearnerName { get; set; }
         public string LearnerEmail { get; set; }
         public DateTime EnrolledAt { get; set; }
