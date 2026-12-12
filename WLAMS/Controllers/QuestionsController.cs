@@ -1,31 +1,31 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using WLAMS.Data;
 using WLAMS.Models;
 
 namespace WLAMS.Controllers
 {
-    // FR-5.2 multiple-choice, true/false and short-answer questions
-    // FR-5.3 correct answers and marks
     [Authorize(Roles = "Instructor")]
     public class QuestionsController : Controller
     {
-        private readonly AppDbContext _db;
+        private readonly Db _db;
 
-        public QuestionsController(AppDbContext db)
+        public QuestionsController(Db db)
         {
             _db = db;
         }
 
-        private async Task<Quiz> GetOwnQuiz(int quizId)
+        private Task<Quiz> GetOwnQuiz(int quizId)
         {
-            int userId = User.GetUserId();
-            return await _db.Quizzes.Include(q => q.Course)
-                .FirstOrDefaultAsync(q => q.QuizId == quizId && q.Course.InstructorId == userId);
+            return _db.FirstAsync(Mappers.QuizSql + "WHERE q.QuizId = @quizId AND c.InstructorId = @userId",
+                Mappers.Quiz, ("@quizId", quizId), ("@userId", User.GetUserId()));
         }
 
-        // Checks the fields that depend on the question type
+        private Task<Question> Find(int id)
+        {
+            return _db.FirstAsync(Mappers.QuestionSql + "WHERE QuestionId = @id", Mappers.Question, ("@id", id));
+        }
+
         private void ValidateByType(Question q)
         {
             if (q.QuestionType == "MultipleChoice")
@@ -53,7 +53,7 @@ namespace WLAMS.Controllers
                 q.OptionA = null; q.OptionB = null; q.OptionC = null; q.OptionD = null;
             }
             if (q.QuestionType == "ShortAnswer")
-                q.CorrectAnswer = null;   // short answers are graded by the instructor (FR-7.2)
+                q.CorrectAnswer = null;
         }
 
         [HttpGet]
@@ -79,8 +79,13 @@ namespace WLAMS.Controllers
             }
 
             CleanByType(question);
-            _db.Questions.Add(question);
-            await _db.SaveChangesAsync();
+            await _db.ExecuteAsync(
+                @"INSERT INTO Questions (QuizId, QuestionText, QuestionType, OptionA, OptionB, OptionC, OptionD, CorrectAnswer, Marks)
+                  VALUES (@quizId, @text, @type, @a, @b, @c, @d, @correct, @marks)",
+                ("@quizId", question.QuizId), ("@text", question.QuestionText), ("@type", question.QuestionType),
+                ("@a", question.OptionA), ("@b", question.OptionB), ("@c", question.OptionC), ("@d", question.OptionD),
+                ("@correct", question.CorrectAnswer), ("@marks", question.Marks));
+
             TempData["Success"] = "Question added.";
             return RedirectToAction("Details", "Quizzes", new { id = question.QuizId });
         }
@@ -88,7 +93,7 @@ namespace WLAMS.Controllers
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            Question question = await _db.Questions.FindAsync(id);
+            Question question = await Find(id);
             if (question == null) return NotFound();
             Quiz quiz = await GetOwnQuiz(question.QuizId);
             if (quiz == null) return NotFound();
@@ -101,7 +106,7 @@ namespace WLAMS.Controllers
         public async Task<IActionResult> Edit(int id, [Bind("QuestionId,QuestionText,QuestionType,OptionA,OptionB,OptionC,OptionD,CorrectAnswer,Marks")] Question model)
         {
             if (id != model.QuestionId) return NotFound();
-            Question question = await _db.Questions.FindAsync(id);
+            Question question = await Find(id);
             if (question == null) return NotFound();
             Quiz quiz = await GetOwnQuiz(question.QuizId);
             if (quiz == null) return NotFound();
@@ -115,15 +120,12 @@ namespace WLAMS.Controllers
             }
 
             CleanByType(model);
-            question.QuestionText = model.QuestionText;
-            question.QuestionType = model.QuestionType;
-            question.OptionA = model.OptionA;
-            question.OptionB = model.OptionB;
-            question.OptionC = model.OptionC;
-            question.OptionD = model.OptionD;
-            question.CorrectAnswer = model.CorrectAnswer;
-            question.Marks = model.Marks;
-            await _db.SaveChangesAsync();
+            await _db.ExecuteAsync(
+                @"UPDATE Questions SET QuestionText = @text, QuestionType = @type, OptionA = @a, OptionB = @b,
+                  OptionC = @c, OptionD = @d, CorrectAnswer = @correct, Marks = @marks WHERE QuestionId = @id",
+                ("@text", model.QuestionText), ("@type", model.QuestionType),
+                ("@a", model.OptionA), ("@b", model.OptionB), ("@c", model.OptionC), ("@d", model.OptionD),
+                ("@correct", model.CorrectAnswer), ("@marks", model.Marks), ("@id", id));
 
             TempData["Success"] = "Question updated.";
             return RedirectToAction("Details", "Quizzes", new { id = question.QuizId });
@@ -132,7 +134,7 @@ namespace WLAMS.Controllers
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
-            Question question = await _db.Questions.FindAsync(id);
+            Question question = await Find(id);
             if (question == null) return NotFound();
             if (await GetOwnQuiz(question.QuizId) == null) return NotFound();
             return View(question);
@@ -141,15 +143,13 @@ namespace WLAMS.Controllers
         [HttpPost, ActionName("Delete")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            Question question = await _db.Questions.FindAsync(id);
+            Question question = await Find(id);
             if (question == null) return NotFound();
             if (await GetOwnQuiz(question.QuizId) == null) return NotFound();
 
-            int quizId = question.QuizId;
-            _db.Questions.Remove(question);
-            await _db.SaveChangesAsync();
+            await _db.ExecuteAsync("DELETE FROM Questions WHERE QuestionId = @id", ("@id", id));
             TempData["Success"] = "Question deleted.";
-            return RedirectToAction("Details", "Quizzes", new { id = quizId });
+            return RedirectToAction("Details", "Quizzes", new { id = question.QuizId });
         }
     }
 }

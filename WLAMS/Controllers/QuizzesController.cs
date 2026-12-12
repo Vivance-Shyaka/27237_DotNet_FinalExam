@@ -1,42 +1,45 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using WLAMS.Data;
 using WLAMS.Models;
 
 namespace WLAMS.Controllers
 {
-    // FR-5.1 create quizzes, FR-5.4 time limit / passing mark / attempts, FR-5.5 publish,
-    // FR-8.4 the Administrator can unpublish or remove any quiz
     [Authorize(Roles = "Instructor,Administrator")]
     public class QuizzesController : Controller
     {
-        private readonly AppDbContext _db;
+        private readonly Db _db;
 
-        public QuizzesController(AppDbContext db)
+        public QuizzesController(Db db)
         {
             _db = db;
         }
 
         private async Task<bool> OwnsCourse(int courseId)
         {
-            int userId = User.GetUserId();
-            return await _db.Courses.AnyAsync(c => c.CourseId == courseId && c.InstructorId == userId);
+            int count = await _db.CountAsync("SELECT COUNT(*) FROM Courses WHERE CourseId = @courseId AND InstructorId = @userId",
+                ("@courseId", courseId), ("@userId", User.GetUserId()));
+            return count > 0;
         }
 
-        // The Administrator may manage any quiz, an Instructor only the quizzes of his courses
         private async Task<bool> CanManage(Quiz quiz)
         {
             return User.IsInRole("Administrator") || await OwnsCourse(quiz.CourseId);
         }
 
-        // Quiz page: settings + the list of questions
+        private Task<Quiz> Find(int id)
+        {
+            return _db.FirstAsync(Mappers.QuizSql + "WHERE q.QuizId = @id", Mappers.Quiz, ("@id", id));
+        }
+
         public async Task<IActionResult> Details(int id)
         {
-            Quiz quiz = await _db.Quizzes.Include(q => q.Course).Include(q => q.Questions)
-                .FirstOrDefaultAsync(q => q.QuizId == id);
+            Quiz quiz = await Find(id);
             if (quiz == null) return NotFound();
             if (!await CanManage(quiz)) return Forbid();
+
+            quiz.Questions = await _db.ListAsync(Mappers.QuestionSql + "WHERE QuizId = @id ORDER BY QuestionId",
+                Mappers.Question, ("@id", id));
             return View(quiz);
         }
 
@@ -45,7 +48,7 @@ namespace WLAMS.Controllers
         public async Task<IActionResult> Create(int courseId)
         {
             if (!await OwnsCourse(courseId)) return Forbid();
-            return View(new Quiz { CourseId = courseId, MaxAttempts = 1 });
+            return View(new Quiz { CourseId = courseId });
         }
 
         [Authorize(Roles = "Instructor")]
@@ -55,20 +58,21 @@ namespace WLAMS.Controllers
             if (!await OwnsCourse(quiz.CourseId)) return Forbid();
             if (!ModelState.IsValid) return View(quiz);
 
-            quiz.Title = quiz.Title.Trim();
-            quiz.IsPublished = false;      // a new quiz is a draft until questions are added
-            _db.Quizzes.Add(quiz);
-            await _db.SaveChangesAsync();
+            int id = await _db.InsertAsync(
+                @"INSERT INTO Quizzes (CourseId, Title, TimeLimitMinutes, PassingMark, MaxAttempts, IsPublished)
+                  VALUES (@courseId, @title, @time, @passing, @attempts, 0)",
+                ("@courseId", quiz.CourseId), ("@title", quiz.Title.Trim()), ("@time", quiz.TimeLimitMinutes),
+                ("@passing", quiz.PassingMark), ("@attempts", quiz.MaxAttempts));
 
             TempData["Success"] = "Quiz created. Now add the questions.";
-            return RedirectToAction("Details", new { id = quiz.QuizId });
+            return RedirectToAction("Details", new { id });
         }
 
         [Authorize(Roles = "Instructor")]
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            Quiz quiz = await _db.Quizzes.FindAsync(id);
+            Quiz quiz = await Find(id);
             if (quiz == null) return NotFound();
             if (!await OwnsCourse(quiz.CourseId)) return Forbid();
             return View(quiz);
@@ -79,48 +83,46 @@ namespace WLAMS.Controllers
         public async Task<IActionResult> Edit(int id, [Bind("QuizId,Title,TimeLimitMinutes,PassingMark,MaxAttempts")] Quiz model)
         {
             if (id != model.QuizId) return NotFound();
-            Quiz quiz = await _db.Quizzes.FindAsync(id);
+            Quiz quiz = await Find(id);
             if (quiz == null) return NotFound();
             if (!await OwnsCourse(quiz.CourseId)) return Forbid();
 
             model.CourseId = quiz.CourseId;
             if (!ModelState.IsValid) return View(model);
 
-            quiz.Title = model.Title.Trim();
-            quiz.TimeLimitMinutes = model.TimeLimitMinutes;
-            quiz.PassingMark = model.PassingMark;
-            quiz.MaxAttempts = model.MaxAttempts;
-            await _db.SaveChangesAsync();
+            await _db.ExecuteAsync(
+                @"UPDATE Quizzes SET Title = @title, TimeLimitMinutes = @time, PassingMark = @passing, MaxAttempts = @attempts
+                  WHERE QuizId = @id",
+                ("@title", model.Title.Trim()), ("@time", model.TimeLimitMinutes),
+                ("@passing", model.PassingMark), ("@attempts", model.MaxAttempts), ("@id", id));
 
             TempData["Success"] = "Quiz updated.";
             return RedirectToAction("Details", new { id });
         }
 
-        // FR-5.5 publish (so enrolled learners can take it) / unpublish
         [HttpPost]
         public async Task<IActionResult> TogglePublish(int id)
         {
-            Quiz quiz = await _db.Quizzes.Include(q => q.Questions).FirstOrDefaultAsync(q => q.QuizId == id);
+            Quiz quiz = await Find(id);
             if (quiz == null) return NotFound();
             if (!await CanManage(quiz)) return Forbid();
 
-            // A quiz without questions cannot be published
-            if (!quiz.IsPublished && !quiz.Questions.Any())
+            int questions = await _db.CountAsync("SELECT COUNT(*) FROM Questions WHERE QuizId = @id", ("@id", id));
+            if (!quiz.IsPublished && questions == 0)
             {
                 TempData["Error"] = "Add at least one question before publishing the quiz.";
                 return RedirectToAction("Details", new { id });
             }
 
-            quiz.IsPublished = !quiz.IsPublished;
-            await _db.SaveChangesAsync();
-            TempData["Success"] = quiz.IsPublished ? "Quiz published." : "Quiz unpublished.";
+            await _db.ExecuteAsync("UPDATE Quizzes SET IsPublished = 1 - IsPublished WHERE QuizId = @id", ("@id", id));
+            TempData["Success"] = quiz.IsPublished ? "Quiz unpublished." : "Quiz published.";
             return RedirectToAction("Details", new { id });
         }
 
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
-            Quiz quiz = await _db.Quizzes.FindAsync(id);
+            Quiz quiz = await Find(id);
             if (quiz == null) return NotFound();
             if (!await CanManage(quiz)) return Forbid();
             return View(quiz);
@@ -129,16 +131,13 @@ namespace WLAMS.Controllers
         [HttpPost, ActionName("Delete")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            Quiz quiz = await _db.Quizzes.FindAsync(id);
+            Quiz quiz = await Find(id);
             if (quiz == null) return NotFound();
             if (!await CanManage(quiz)) return Forbid();
 
-            int courseId = quiz.CourseId;
-            _db.Quizzes.Remove(quiz);   // questions and attempts are deleted by the database (ON DELETE CASCADE)
-            await _db.SaveChangesAsync();
-
+            await _db.ExecuteAsync("DELETE FROM Quizzes WHERE QuizId = @id", ("@id", id));
             TempData["Success"] = "Quiz deleted.";
-            return RedirectToAction("Details", "Courses", new { id = courseId });
+            return RedirectToAction("Details", "Courses", new { id = quiz.CourseId });
         }
     }
 }
