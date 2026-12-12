@@ -164,4 +164,12 @@ namespace WLAMS.Models
         public int AttemptsUsed { get; set; }
         public bool CanRetake { get; set; }
     }
+
+    // One quiz of an instructor with the number of attempts (Quiz Results page)
+    public class QuizResultRow
+    {
+        public Quiz Quiz { get; set; }
+        public int Attempts { get; set; }
+        public int Pending { get; set; }
+    }
 }

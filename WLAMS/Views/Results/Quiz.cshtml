@@ -1,0 +1,30 @@
+@model List<Attempt>
+@{
+    Quiz quiz = ViewBag.Quiz;
+    int total = ViewBag.TotalMarks;
+    ViewData["Title"] = "Results of " + quiz.Title;
+}
+<h2 class="page-title">Results: @quiz.Title</h2>
+<p class="text-muted">Course: @quiz.Course.Title | Passing mark: @quiz.PassingMark / @total</p>
+<div class="card"><div class="card-body table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Learner</th><th>Submitted</th><th>Score</th><th>Result</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var a in Model)
+        {
+            <tr>
+                <td>@a.Learner.FullName<br /><small class="text-muted">@a.Learner.Email</small></td>
+                <td>@a.SubmittedAt?.ToString("yyyy-MM-dd HH:mm")</td>
+                <td>@a.Score / @total</td>
+                <td>
+                    @if (a.Passed == true) { <span class="badge bg-success">Passed</span> } else { <span class="badge bg-danger">Failed</span> }
+                    @if (!a.IsFullyGraded) { <span class="badge bg-warning text-dark">Needs grading</span> }
+                </td>
+                <td><a asp-action="Grade" asp-route-attemptId="@a.AttemptId" class="btn btn-sm btn-outline-primary">@(a.IsFullyGraded ? "View answers" : "Grade")</a></td>
+            </tr>
+        }
+        @if (!Model.Any()) { <tr><td colspan="5" class="text-center text-muted">No learner has submitted this quiz yet.</td></tr> }
+        </tbody>
+    </table>
+</div></div>
+<a asp-controller="Quizzes" asp-action="Details" asp-route-id="@quiz.QuizId" class="btn btn-secondary mt-3">Back to the quiz</a>

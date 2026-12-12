@@ -1,10 +1,93 @@
+@model DashboardViewModel
 @{
-    ViewData["Title"] = "Home";
+    ViewData["Title"] = User.Identity.IsAuthenticated ? "Dashboard" : "Home";
 }
-<div class="p-5 my-4 bg-white rounded-3 shadow-sm">
-    <h1 class="display-5">Web-Based Learning and Assessment Management System</h1>
-    <p class="lead">WLAMS lets learners study online and take quizzes at their own pace. Instructors create courses and quizzes,
-        learners study and take the quizzes, and administrators manage the system.</p>
-    <a asp-controller="Account" asp-action="Login" class="btn btn-primary btn-lg me-2">Login</a>
-    <a asp-controller="Account" asp-action="Register" class="btn btn-outline-primary btn-lg">Register</a>
-</div>
+@if (!User.Identity.IsAuthenticated)
+{
+    <div class="p-5 my-4 bg-white rounded-3 shadow-sm">
+        <h1 class="display-5">Web-Based Learning and Assessment Management System</h1>
+        <p class="lead">WLAMS lets learners study online and take quizzes at their own pace. Instructors create courses and quizzes,
+            learners study and take the quizzes, and administrators manage the system.</p>
+        <a asp-controller="Account" asp-action="Login" class="btn btn-primary btn-lg me-2">Login</a>
+        <a asp-controller="Account" asp-action="Register" class="btn btn-outline-primary btn-lg">Register</a>
+    </div>
+}
+else
+{
+    <h2 class="page-title">Welcome, @User.Identity.Name</h2>
+
+    @if (User.IsInRole("Learner"))
+    {
+        <h4>My courses and progress</h4>
+        <div class="row">
+        @foreach (var r in Model.MyCourses)
+        {
+            <div class="col-md-6 mb-3"><div class="card h-100"><div class="card-body">
+                <h5>@r.Course.Title</h5>
+                <div class="progress mb-1"><div class="progress-bar" style="width:@(r.Percent)%">@r.Percent%</div></div>
+                <small class="text-muted">@r.Done of @r.Total lessons completed</small><br />
+                <a asp-controller="Study" asp-action="Index" asp-route-courseId="@r.Course.CourseId" class="btn btn-sm btn-primary mt-2">Open course</a>
+            </div></div></div>
+        }
+        </div>
+        @if (!Model.MyCourses.Any())
+        {
+            <div class="alert alert-info">You are not enrolled in any course yet. <a asp-controller="Courses" asp-action="Index">Browse the courses</a>.</div>
+        }
+        <h4 class="mt-3">My latest quiz results</h4>
+        <div class="card"><ul class="list-group list-group-flush">
+        @foreach (var a in Model.RecentAttempts)
+        {
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@a.Quiz.Title - @a.SubmittedAt?.ToString("yyyy-MM-dd HH:mm")</span>
+                <span>@a.Score @if (a.Passed == true) { <span class="badge bg-success">Passed</span> } else { <span class="badge bg-danger">Failed</span> }</span>
+            </li>
+        }
+        @if (!Model.RecentAttempts.Any()) { <li class="list-group-item text-muted">No quiz taken yet.</li> }
+        </ul></div>
+    }
+    else if (User.IsInRole("Instructor"))
+    {
+        <div class="row mb-3">
+            <div class="col-md-4"><div class="card text-center"><div class="card-body"><h2>@Model.InstructorCourses.Count</h2>My courses</div></div></div>
+            <div class="col-md-4"><div class="card text-center"><div class="card-body"><h2>@Model.InstructorCourses.Sum(c => c.Learners)</h2>Enrolments</div></div></div>
+            <div class="col-md-4"><div class="card text-center"><div class="card-body"><h2>@Model.PendingGrading</h2>Answers waiting for grading</div></div></div>
+        </div>
+        <h4>My courses and learners</h4>
+        <div class="card mb-3"><div class="card-body table-responsive"><table class="table align-middle">
+            <thead><tr><th>Course</th><th>Status</th><th>Learners</th><th>Quizzes</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var c in Model.InstructorCourses)
+            {
+                <tr>
+                    <td>@c.Course.Title</td>
+                    <td>@if (c.Course.IsPublished) { <span class="badge bg-success">Published</span> } else { <span class="badge bg-warning text-dark">Draft</span> }</td>
+                    <td>@c.Learners</td><td>@c.Quizzes</td>
+                    <td><a asp-controller="Courses" asp-action="Details" asp-route-id="@c.Course.CourseId" class="btn btn-sm btn-outline-primary">Open</a></td>
+                </tr>
+            }
+            @if (!Model.InstructorCourses.Any()) { <tr><td colspan="5" class="text-muted text-center">You have no course yet.</td></tr> }
+            </tbody></table></div></div>
+        <h4>Latest quiz results</h4>
+        <div class="card"><ul class="list-group list-group-flush">
+        @foreach (var a in Model.RecentAttempts)
+        {
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@a.Learner.FullName - @a.Quiz.Title</span>
+                <span>@a.Score @if (a.Passed == true) { <span class="badge bg-success">Passed</span> } else { <span class="badge bg-danger">Failed</span> }
+                    @if (!a.IsFullyGraded) { <span class="badge bg-warning text-dark">Needs grading</span> }</span>
+            </li>
+        }
+        @if (!Model.RecentAttempts.Any()) { <li class="list-group-item text-muted">No results yet.</li> }
+        </ul></div>
+    }
+    else if (User.IsInRole("Administrator"))
+    {
+        <div class="row">
+            <div class="col-md-3 mb-3"><div class="card text-center"><div class="card-body"><h2>@Model.UsersCount</h2>Users<br /><a asp-controller="Users" asp-action="Index">Manage</a></div></div></div>
+            <div class="col-md-3 mb-3"><div class="card text-center"><div class="card-body"><h2>@Model.CategoriesCount</h2>Categories<br /><a asp-controller="Categories" asp-action="Index">Manage</a></div></div></div>
+            <div class="col-md-3 mb-3"><div class="card text-center"><div class="card-body"><h2>@Model.CoursesCount</h2>Courses<br /><a asp-controller="Courses" asp-action="Index">View</a></div></div></div>
+            <div class="col-md-3 mb-3"><div class="card text-center"><div class="card-body"><h2>@Model.QuizzesCount</h2>Quizzes</div></div></div>
+        </div>
+    }
+}

@@ -1,0 +1,34 @@
+@model QuizResultViewModel
+@{
+    ViewData["Title"] = "Grade answers";
+    int number = 0;
+}
+<h2 class="page-title">@Model.Attempt.Learner.FullName - @Model.Quiz.Title</h2>
+<p class="text-muted">Current score: @Model.Attempt.Score / @Model.TotalMarks | Passing mark: @Model.Quiz.PassingMark</p>
+
+<form asp-action="Grade" asp-route-attemptId="@Model.Attempt.AttemptId" method="post">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    @foreach (var q in Model.Questions)
+    {
+        number++;
+        Model.Answers.TryGetValue(q.QuestionId, out Answer given);
+        <div class="card mb-2"><div class="card-body">
+            <h6>Question @number <span class="badge bg-secondary">@q.Marks mark(s)</span> <span class="badge bg-light text-dark border">@q.QuestionType</span></h6>
+            <p>@q.QuestionText</p>
+            <p class="mb-1"><strong>Learner's answer:</strong> @(string.IsNullOrEmpty(given?.AnswerText) ? "(no answer)" : given.AnswerText)</p>
+            @if (q.QuestionType == "ShortAnswer" && given != null)
+            {
+                <div class="row align-items-center mt-2">
+                    <div class="col-auto"><label class="col-form-label">Marks (0 to @q.Marks):</label></div>
+                    <div class="col-auto"><input type="number" name="marks_@given.AnswerId" value="@given.MarksAwarded" min="0" max="@q.Marks" class="form-control" required /></div>
+                </div>
+            }
+            else
+            {
+                <p class="mb-0"><strong>Correct answer:</strong> @q.CorrectAnswer | <strong>Marks:</strong> @given?.MarksAwarded</p>
+            }
+        </div></div>
+    }
+    <button type="submit" class="btn btn-primary">Save grades</button>
+    <a asp-action="Quiz" asp-route-quizId="@Model.Quiz.QuizId" class="btn btn-secondary">Cancel</a>
+</form>

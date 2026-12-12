@@ -1,0 +1,23 @@
+@model List<QuizResultRow>
+@{
+    ViewData["Title"] = "Quiz results";
+}
+<h2 class="page-title">Quiz results of my courses</h2>
+<div class="card"><div class="card-body table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Course</th><th>Quiz</th><th>Attempts</th><th>Waiting for grading</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var r in Model)
+        {
+            <tr>
+                <td>@r.Quiz.Course.Title</td>
+                <td>@r.Quiz.Title</td>
+                <td>@r.Attempts</td>
+                <td>@if (r.Pending > 0) { <span class="badge bg-warning text-dark">@r.Pending</span> } else { <span>0</span> }</td>
+                <td><a asp-action="Quiz" asp-route-quizId="@r.Quiz.QuizId" class="btn btn-sm btn-outline-primary">View results</a></td>
+            </tr>
+        }
+        @if (!Model.Any()) { <tr><td colspan="5" class="text-center text-muted">You have no quiz yet.</td></tr> }
+        </tbody>
+    </table>
+</div></div>

@@ -1,0 +1,28 @@
+@model List<Attempt>
+@{
+    ViewData["Title"] = "My results";
+    var totals = (Dictionary<int, int>)ViewBag.Totals;
+}
+<h2 class="page-title">My quiz results</h2>
+<div class="card"><div class="card-body table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Quiz</th><th>Course</th><th>Submitted</th><th>Score</th><th>Result</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var a in Model)
+        {
+            <tr>
+                <td>@a.Quiz.Title</td>
+                <td>@a.Quiz.Course.Title</td>
+                <td>@a.SubmittedAt?.ToString("yyyy-MM-dd HH:mm")</td>
+                <td>@a.Score / @(totals.ContainsKey(a.QuizId) ? totals[a.QuizId] : 0)</td>
+                <td>
+                    @if (a.Passed == true) { <span class="badge bg-success">Passed</span> } else { <span class="badge bg-danger">Failed</span> }
+                    @if (!a.IsFullyGraded) { <span class="badge bg-info text-dark">Waiting for grading</span> }
+                </td>
+                <td><a asp-controller="TakeQuiz" asp-action="Result" asp-route-attemptId="@a.AttemptId" class="btn btn-sm btn-outline-primary">Review</a></td>
+            </tr>
+        }
+        @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted">You have not taken any quiz yet.</td></tr> }
+        </tbody>
+    </table>
+</div></div>
