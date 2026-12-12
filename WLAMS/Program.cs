@@ -1,21 +1,17 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using WLAMS.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. MVC (Controllers + Razor Views). Every POST form is checked with an anti-forgery token.
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
 });
 
-// 2. Database connection: the connection string is read from appsettings.json
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySQL(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddScoped<DbConnectionFactory>();
+builder.Services.AddScoped<Db>();
 
-// 3. Login with a cookie. Not logged in -> /Account/Login, wrong role -> /Account/AccessDenied
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -31,13 +27,12 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();   // NFR-2: data sent over HTTPS
-app.UseStaticFiles();        // css, js, bootstrap
+app.UseHttpsRedirection();
+app.UseStaticFiles();
 app.UseRouting();
-app.UseAuthentication();     // who are you?
-app.UseAuthorization();      // what may you do?
+app.UseAuthentication();
+app.UseAuthorization();
 
-// Default route: /Controller/Action/Id
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");

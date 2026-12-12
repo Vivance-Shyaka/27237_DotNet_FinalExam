@@ -2,13 +2,11 @@ using System.ComponentModel.DataAnnotations;
 
 namespace WLAMS.Models
 {
-    // Table Quizzes (FR-5.1, FR-5.4, FR-5.5)
     public class Quiz
     {
         public int QuizId { get; set; }
-
         public int CourseId { get; set; }
-        public Course Course { get; set; }
+        public string CourseTitle { get; set; }
 
         [Required(ErrorMessage = "Title is required")]
         [StringLength(150)]
@@ -26,9 +24,8 @@ namespace WLAMS.Models
         [Display(Name = "Number of attempts")]
         public int MaxAttempts { get; set; } = 1;
 
-        [Display(Name = "Published")]
         public bool IsPublished { get; set; }
 
-        public ICollection<Question> Questions { get; set; }
+        public List<Question> Questions { get; set; } = new List<Question>();
     }
 }

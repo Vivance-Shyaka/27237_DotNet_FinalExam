@@ -2,8 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace WLAMS.Models
 {
-    // View models are small classes that carry data between a controller and a view.
-
     public class RegisterViewModel
     {
         [Required(ErrorMessage = "Full name is required")]
@@ -51,7 +49,7 @@ namespace WLAMS.Models
 
         [StringLength(50, MinimumLength = 6, ErrorMessage = "Password must have 6 to 50 characters")]
         [DataType(DataType.Password)]
-        [Display(Name = "New password (leave empty to keep the old one)")]
+        [Display(Name = "New password (leave empty to keep the current one)")]
         public string NewPassword { get; set; }
 
         [Compare("NewPassword", ErrorMessage = "The two passwords do not match")]
@@ -60,7 +58,6 @@ namespace WLAMS.Models
         public string ConfirmNewPassword { get; set; }
     }
 
-    // Used by the Administrator to add / edit a user (FR-8.1, FR-8.2)
     public class UserFormViewModel
     {
         public int UserId { get; set; }
@@ -87,7 +84,6 @@ namespace WLAMS.Models
         public bool IsActive { get; set; } = true;
     }
 
-    // One course of a learner with the progress (My Courses page and dashboard)
     public class CourseProgressRow
     {
         public Enrollment Enrollment { get; set; }
@@ -98,7 +94,16 @@ namespace WLAMS.Models
         public int? ContinueLessonId { get; set; }
     }
 
-    // One course of an instructor with numbers (instructor dashboard)
+    public class LearnerProgressRow
+    {
+        public string LearnerName { get; set; }
+        public string LearnerEmail { get; set; }
+        public DateTime EnrolledAt { get; set; }
+        public int Done { get; set; }
+        public int Total { get; set; }
+        public int Percent { get; set; }
+    }
+
     public class CourseStatRow
     {
         public Course Course { get; set; }
@@ -106,7 +111,6 @@ namespace WLAMS.Models
         public int Quizzes { get; set; }
     }
 
-    // FR-7.4: everything the dashboard needs
     public class DashboardViewModel
     {
         public List<CourseProgressRow> MyCourses { get; set; } = new();
@@ -119,11 +123,20 @@ namespace WLAMS.Models
         public int CategoriesCount { get; set; }
     }
 
-    // Study page of a learner
+    public class CourseDetailsViewModel
+    {
+        public Course Course { get; set; }
+        public List<Module> Modules { get; set; } = new();
+        public List<Quiz> Quizzes { get; set; } = new();
+        public int EnrolledCount { get; set; }
+        public bool IsEnrolled { get; set; }
+    }
+
     public class StudyViewModel
     {
         public Course Course { get; set; }
         public Enrollment Enrollment { get; set; }
+        public List<Module> Modules { get; set; } = new();
         public HashSet<int> CompletedLessonIds { get; set; } = new();
         public int Done { get; set; }
         public int Total { get; set; }
@@ -133,27 +146,26 @@ namespace WLAMS.Models
         public Dictionary<int, int> AttemptsUsed { get; set; } = new();
     }
 
-    // One lesson page of a learner
     public class LessonViewModel
     {
         public Lesson Lesson { get; set; }
-        public Course Course { get; set; }
+        public string ModuleTitle { get; set; }
+        public int CourseId { get; set; }
+        public string CourseTitle { get; set; }
         public bool Completed { get; set; }
         public int? PreviousLessonId { get; set; }
         public int? NextLessonId { get; set; }
         public int Percent { get; set; }
     }
 
-    // The quiz page while a learner is answering (FR-6.2)
     public class TakeQuizViewModel
     {
         public Attempt Attempt { get; set; }
         public Quiz Quiz { get; set; }
         public List<Question> Questions { get; set; } = new();
-        public int? SecondsLeft { get; set; }      // null = no time limit
+        public int? SecondsLeft { get; set; }
     }
 
-    // Score, pass / fail and the review of the answers (FR-6.5, FR-6.6)
     public class QuizResultViewModel
     {
         public Attempt Attempt { get; set; }
@@ -165,7 +177,6 @@ namespace WLAMS.Models
         public bool CanRetake { get; set; }
     }
 
-    // One quiz of an instructor with the number of attempts (Quiz Results page)
     public class QuizResultRow
     {
         public Quiz Quiz { get; set; }

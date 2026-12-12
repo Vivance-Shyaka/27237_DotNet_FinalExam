@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace WLAMS.Models
 {
-    // Table Categories: managed by the Administrator (FR-8.3)
     public class Category
     {
         public int CategoryId { get; set; }
