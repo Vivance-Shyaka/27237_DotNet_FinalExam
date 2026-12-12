@@ -1,83 +1,71 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using WLAMS.Data;
 using WLAMS.Models;
 
 namespace WLAMS.Controllers
 {
-    // FR-7.1 result history of a learner, FR-7.2 manual grading of short answers,
-    // FR-7.3 the instructor sees the results of the learners in his courses
     [Authorize]
     public class ResultsController : Controller
     {
-        private readonly AppDbContext _db;
+        private readonly Db _db;
 
-        public ResultsController(AppDbContext db)
+        public ResultsController(Db db)
         {
             _db = db;
         }
 
-        // FR-7.1: a learner sees only his own results (NFR-3)
         [Authorize(Roles = "Learner")]
         public async Task<IActionResult> Mine()
         {
-            int userId = User.GetUserId();
-            List<Attempt> attempts = await _db.Attempts
-                .Include(a => a.Quiz).ThenInclude(q => q.Course)
-                .Where(a => a.LearnerId == userId && a.SubmittedAt != null)
-                .OrderByDescending(a => a.SubmittedAt).ToListAsync();
+            var attempts = await _db.ListAsync(
+                Mappers.AttemptSql + "WHERE a.LearnerId = @userId AND a.SubmittedAt IS NOT NULL ORDER BY a.SubmittedAt DESC",
+                Mappers.Attempt, ("@userId", User.GetUserId()));
 
-            // Total marks of each quiz, to show "score / total"
-            List<int> quizIds = attempts.Select(a => a.QuizId).Distinct().ToList();
-            var totals = await _db.Questions.Where(q => quizIds.Contains(q.QuizId))
-                .GroupBy(q => q.QuizId).Select(g => new { QuizId = g.Key, Total = g.Sum(q => q.Marks) })
-                .ToDictionaryAsync(x => x.QuizId, x => x.Total);
-            ViewBag.Totals = totals;
+            var totals = await _db.ListAsync("SELECT QuizId, SUM(Marks) AS Total FROM Questions GROUP BY QuizId",
+                r => (QuizId: r.GetInt32("QuizId"), Total: Convert.ToInt32(r.GetValue(r.GetOrdinal("Total")))));
+            ViewBag.Totals = totals.ToDictionary(t => t.QuizId, t => t.Total);
 
             return View(attempts);
         }
 
-        // FR-7.3: the quizzes of the instructor's courses with the number of attempts
         [Authorize(Roles = "Instructor")]
         public async Task<IActionResult> Index()
         {
-            int userId = User.GetUserId();
-            List<Quiz> quizzes = await _db.Quizzes.Include(q => q.Course)
-                .Where(q => q.Course.InstructorId == userId).OrderBy(q => q.Course.Title).ThenBy(q => q.Title).ToListAsync();
+            var quizzes = await _db.ListAsync(Mappers.QuizSql + "WHERE c.InstructorId = @userId ORDER BY c.Title, q.Title",
+                Mappers.Quiz, ("@userId", User.GetUserId()));
 
-            List<QuizResultRow> rows = new List<QuizResultRow>();
+            var rows = new List<QuizResultRow>();
             foreach (Quiz q in quizzes)
             {
                 rows.Add(new QuizResultRow
                 {
                     Quiz = q,
-                    Attempts = await _db.Attempts.CountAsync(a => a.QuizId == q.QuizId && a.SubmittedAt != null),
-                    Pending = await _db.Attempts.CountAsync(a => a.QuizId == q.QuizId && a.SubmittedAt != null && !a.IsFullyGraded)
+                    Attempts = await _db.CountAsync(
+                        "SELECT COUNT(*) FROM Attempts WHERE QuizId = @id AND SubmittedAt IS NOT NULL", ("@id", q.QuizId)),
+                    Pending = await _db.CountAsync(
+                        "SELECT COUNT(*) FROM Attempts WHERE QuizId = @id AND SubmittedAt IS NOT NULL AND IsFullyGraded = 0", ("@id", q.QuizId))
                 });
             }
             return View(rows);
         }
 
-        // All attempts of one quiz
         [Authorize(Roles = "Instructor")]
         public async Task<IActionResult> Quiz(int quizId)
         {
-            int userId = User.GetUserId();
-            Quiz quiz = await _db.Quizzes.Include(q => q.Course)
-                .FirstOrDefaultAsync(q => q.QuizId == quizId && q.Course.InstructorId == userId);
+            Quiz quiz = await _db.FirstAsync(Mappers.QuizSql + "WHERE q.QuizId = @quizId AND c.InstructorId = @userId",
+                Mappers.Quiz, ("@quizId", quizId), ("@userId", User.GetUserId()));
             if (quiz == null) return NotFound();
 
-            List<Attempt> attempts = await _db.Attempts.Include(a => a.Learner)
-                .Where(a => a.QuizId == quizId && a.SubmittedAt != null)
-                .OrderBy(a => a.Learner.FullName).ThenBy(a => a.SubmittedAt).ToListAsync();
+            var attempts = await _db.ListAsync(
+                Mappers.AttemptSql + "WHERE a.QuizId = @quizId AND a.SubmittedAt IS NOT NULL ORDER BY u.FullName, a.SubmittedAt",
+                Mappers.Attempt, ("@quizId", quizId));
 
             ViewBag.Quiz = quiz;
-            ViewBag.TotalMarks = await _db.Questions.Where(q => q.QuizId == quizId).SumAsync(q => (int?)q.Marks) ?? 0;
+            ViewBag.TotalMarks = await _db.CountAsync("SELECT COALESCE(SUM(Marks), 0) FROM Questions WHERE QuizId = @quizId", ("@quizId", quizId));
             return View(attempts);
         }
 
-        // FR-7.2: grade the short answers of one attempt
         [Authorize(Roles = "Instructor")]
         [HttpGet]
         public async Task<IActionResult> Grade(int attemptId)
@@ -108,36 +96,49 @@ namespace WLAMS.Controllers
                 }
                 answer.MarksAwarded = marks;
             }
-
             if (!valid) return View(model);
 
-            // Recalculate the score, the graded flag and pass / fail
-            Attempt attempt = model.Attempt;
-            attempt.Score = model.Answers.Values.Sum(a => a.MarksAwarded ?? 0);
-            attempt.IsFullyGraded = model.Answers.Values.All(a => a.MarksAwarded != null);
-            attempt.Passed = attempt.Score >= model.Quiz.PassingMark;
-            await _db.SaveChangesAsync();
+            int score = model.Answers.Values.Sum(a => a.MarksAwarded ?? 0);
+            bool fullyGraded = model.Answers.Values.All(a => a.MarksAwarded != null);
 
-            TempData["Success"] = "Grades saved. New score: " + attempt.Score + " / " + model.TotalMarks + ".";
-            return RedirectToAction("Quiz", new { quizId = attempt.QuizId });
+            var commands = new List<(string sql, (string, object)[] args)>();
+            foreach (Question q in model.Questions.Where(q => q.QuestionType == "ShortAnswer"))
+            {
+                if (!model.Answers.TryGetValue(q.QuestionId, out Answer answer)) continue;
+                commands.Add(("UPDATE Answers SET MarksAwarded = @marks WHERE AnswerId = @id",
+                    new (string, object)[] { ("@marks", answer.MarksAwarded), ("@id", answer.AnswerId) }));
+            }
+            commands.Add((
+                "UPDATE Attempts SET Score = @score, Passed = @passed, IsFullyGraded = @graded WHERE AttemptId = @id",
+                new (string, object)[]
+                {
+                    ("@score", score), ("@passed", score >= model.Quiz.PassingMark ? 1 : 0),
+                    ("@graded", fullyGraded ? 1 : 0), ("@id", attemptId)
+                }));
+            await _db.RunTransactionAsync(commands);
+
+            TempData["Success"] = "Grades saved. New score: " + score + " / " + model.TotalMarks + ".";
+            return RedirectToAction("Quiz", new { quizId = model.Attempt.QuizId });
         }
 
-        // Loads an attempt only if its quiz belongs to a course of the logged-in instructor
+        // The attempt, only if its quiz belongs to a course of the logged-in instructor
         private async Task<QuizResultViewModel> BuildModel(int attemptId)
         {
-            int userId = User.GetUserId();
-            Attempt attempt = await _db.Attempts.Include(a => a.Learner).Include(a => a.Quiz).ThenInclude(q => q.Course)
-                .FirstOrDefaultAsync(a => a.AttemptId == attemptId && a.Quiz.Course.InstructorId == userId && a.SubmittedAt != null);
+            Attempt attempt = await _db.FirstAsync(
+                Mappers.AttemptSql + "WHERE a.AttemptId = @id AND c.InstructorId = @userId AND a.SubmittedAt IS NOT NULL",
+                Mappers.Attempt, ("@id", attemptId), ("@userId", User.GetUserId()));
             if (attempt == null) return null;
 
-            List<Question> questions = await _db.Questions.Where(q => q.QuizId == attempt.QuizId).OrderBy(q => q.QuestionId).ToListAsync();
-            List<Answer> answers = await _db.Answers.Where(a => a.AttemptId == attemptId).ToListAsync();
+            Quiz quiz = await _db.FirstAsync(Mappers.QuizSql + "WHERE q.QuizId = @id", Mappers.Quiz, ("@id", attempt.QuizId));
+            var questions = await _db.ListAsync(Mappers.QuestionSql + "WHERE QuizId = @id ORDER BY QuestionId",
+                Mappers.Question, ("@id", attempt.QuizId));
+            var answers = await _db.ListAsync(
+                "SELECT AnswerId, AttemptId, QuestionId, AnswerText, MarksAwarded FROM Answers WHERE AttemptId = @id",
+                Mappers.Answer, ("@id", attemptId));
 
             return new QuizResultViewModel
             {
-                Attempt = attempt,
-                Quiz = attempt.Quiz,
-                Questions = questions,
+                Attempt = attempt, Quiz = quiz, Questions = questions,
                 Answers = answers.ToDictionary(a => a.QuestionId),
                 TotalMarks = questions.Sum(q => q.Marks)
             };

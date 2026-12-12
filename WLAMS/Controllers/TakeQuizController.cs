@@ -1,71 +1,86 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using WLAMS.Data;
 using WLAMS.Models;
 
 namespace WLAMS.Controllers
 {
-    // FR-6.x: a learner starts a quiz, answers it with a countdown timer, submits it,
-    // gets an automatic grade, reviews the answers and may retake the quiz
     [Authorize(Roles = "Learner")]
     public class TakeQuizController : Controller
     {
-        private readonly AppDbContext _db;
+        private readonly Db _db;
 
-        public TakeQuizController(AppDbContext db)
+        public TakeQuizController(Db db)
         {
             _db = db;
         }
 
-        // FR-6.1: start a quiz only if the learner is enrolled and attempts remain
+        private Task<Attempt> GetOwnAttempt(int attemptId)
+        {
+            return _db.FirstAsync(Mappers.AttemptSql + "WHERE a.AttemptId = @id AND a.LearnerId = @userId",
+                Mappers.Attempt, ("@id", attemptId), ("@userId", User.GetUserId()));
+        }
+
+        private Task<Quiz> GetQuiz(int quizId)
+        {
+            return _db.FirstAsync(Mappers.QuizSql + "WHERE q.QuizId = @id", Mappers.Quiz, ("@id", quizId));
+        }
+
+        private Task<List<Question>> GetQuestions(int quizId)
+        {
+            return _db.ListAsync(Mappers.QuestionSql + "WHERE QuizId = @id ORDER BY QuestionId", Mappers.Question, ("@id", quizId));
+        }
+
         [HttpPost]
         public async Task<IActionResult> Start(int quizId)
         {
             int userId = User.GetUserId();
 
-            Quiz quiz = await _db.Quizzes.FirstOrDefaultAsync(q => q.QuizId == quizId && q.IsPublished);
-            if (quiz == null) return NotFound();
+            Quiz quiz = await GetQuiz(quizId);
+            if (quiz == null || !quiz.IsPublished) return NotFound();
 
-            bool enrolled = await _db.Enrollments.AnyAsync(e => e.CourseId == quiz.CourseId && e.LearnerId == userId);
-            if (!enrolled)
+            int enrolled = await _db.CountAsync("SELECT COUNT(*) FROM Enrollments WHERE CourseId = @courseId AND LearnerId = @userId",
+                ("@courseId", quiz.CourseId), ("@userId", userId));
+            if (enrolled == 0)
             {
                 TempData["Error"] = "You must be enrolled in the course to take this quiz.";
                 return RedirectToAction("Details", "Courses", new { id = quiz.CourseId });
             }
 
-            // A quiz that was started but not submitted is continued (the timer keeps running)
-            Attempt open = await _db.Attempts.FirstOrDefaultAsync(a => a.QuizId == quizId && a.LearnerId == userId && a.SubmittedAt == null);
-            if (open != null) return RedirectToAction("Take", new { attemptId = open.AttemptId });
+            // A quiz that was started but not submitted is resumed; the timer keeps running
+            var open = await _db.ListAsync(
+                "SELECT AttemptId FROM Attempts WHERE QuizId = @quizId AND LearnerId = @userId AND SubmittedAt IS NULL",
+                r => r.GetInt32("AttemptId"), ("@quizId", quizId), ("@userId", userId));
+            if (open.Count > 0) return RedirectToAction("Take", new { attemptId = open[0] });
 
-            int used = await _db.Attempts.CountAsync(a => a.QuizId == quizId && a.LearnerId == userId);
+            int used = await _db.CountAsync("SELECT COUNT(*) FROM Attempts WHERE QuizId = @quizId AND LearnerId = @userId",
+                ("@quizId", quizId), ("@userId", userId));
             if (used >= quiz.MaxAttempts)
             {
                 TempData["Error"] = "You have no attempts left for this quiz.";
                 return RedirectToAction("Index", "Study", new { courseId = quiz.CourseId });
             }
 
-            if (!await _db.Questions.AnyAsync(q => q.QuizId == quizId))
+            int questions = await _db.CountAsync("SELECT COUNT(*) FROM Questions WHERE QuizId = @quizId", ("@quizId", quizId));
+            if (questions == 0)
             {
                 TempData["Error"] = "This quiz has no questions yet.";
                 return RedirectToAction("Index", "Study", new { courseId = quiz.CourseId });
             }
 
-            Attempt attempt = new Attempt { QuizId = quizId, LearnerId = userId, StartedAt = DateTime.Now, IsFullyGraded = false };
-            _db.Attempts.Add(attempt);
-            await _db.SaveChangesAsync();
-            return RedirectToAction("Take", new { attemptId = attempt.AttemptId });
+            int attemptId = await _db.InsertAsync(
+                "INSERT INTO Attempts (QuizId, LearnerId, StartedAt) VALUES (@quizId, @userId, @started)",
+                ("@quizId", quizId), ("@userId", userId), ("@started", DateTime.Now));
+            return RedirectToAction("Take", new { attemptId });
         }
 
-        // The quiz page with the countdown timer (FR-6.2)
         public async Task<IActionResult> Take(int attemptId)
         {
             Attempt attempt = await GetOwnAttempt(attemptId);
             if (attempt == null) return NotFound();
             if (attempt.SubmittedAt != null) return RedirectToAction("Result", new { attemptId });
 
-            Quiz quiz = await _db.Quizzes.FindAsync(attempt.QuizId);
-            List<Question> questions = await _db.Questions.Where(q => q.QuizId == quiz.QuizId).OrderBy(q => q.QuestionId).ToListAsync();
+            Quiz quiz = await GetQuiz(attempt.QuizId);
 
             int? secondsLeft = null;
             if (quiz.TimeLimitMinutes != null)
@@ -74,10 +89,14 @@ namespace WLAMS.Controllers
                 secondsLeft = Math.Max(0, (int)(quiz.TimeLimitMinutes.Value * 60 - elapsed));
             }
 
-            return View(new TakeQuizViewModel { Attempt = attempt, Quiz = quiz, Questions = questions, SecondsLeft = secondsLeft });
+            return View(new TakeQuizViewModel
+            {
+                Attempt = attempt, Quiz = quiz,
+                Questions = await GetQuestions(quiz.QuizId),
+                SecondsLeft = secondsLeft
+            });
         }
 
-        // FR-6.3 submit (the confirmation is asked in the browser), FR-6.4 automatic grading
         [HttpPost]
         public async Task<IActionResult> Submit(int attemptId)
         {
@@ -85,80 +104,77 @@ namespace WLAMS.Controllers
             if (attempt == null) return NotFound();
             if (attempt.SubmittedAt != null) return RedirectToAction("Result", new { attemptId });
 
-            Quiz quiz = await _db.Quizzes.FindAsync(attempt.QuizId);
-            List<Question> questions = await _db.Questions.Where(q => q.QuizId == quiz.QuizId).ToListAsync();
+            Quiz quiz = await GetQuiz(attempt.QuizId);
+            List<Question> questions = await GetQuestions(quiz.QuizId);
 
-            // If the learner sends the answers long after the time ended, the answers are not accepted
+            // Answers that arrive more than one minute after the time limit are not accepted
             bool tooLate = quiz.TimeLimitMinutes != null &&
                            (DateTime.Now - attempt.StartedAt).TotalSeconds > quiz.TimeLimitMinutes.Value * 60 + 60;
 
+            var commands = new List<(string sql, (string, object)[] args)>();
             int score = 0;
             bool fullyGraded = true;
 
             foreach (Question q in questions)
             {
                 string given = tooLate ? "" : Request.Form["answer_" + q.QuestionId].ToString().Trim();
-
-                Answer answer = new Answer { AttemptId = attemptId, QuestionId = q.QuestionId, AnswerText = given };
+                int? marks;
 
                 if (q.QuestionType == "ShortAnswer")
                 {
-                    // Short answers are graded by the instructor later (FR-7.2). An empty answer gets 0.
-                    if (given == "") answer.MarksAwarded = 0;
-                    else { answer.MarksAwarded = null; fullyGraded = false; }
+                    // Short answers wait for the instructor; an empty one gets 0
+                    marks = given == "" ? 0 : null;
+                    if (marks == null) fullyGraded = false;
                 }
                 else
                 {
-                    // Multiple choice and true / false are graded automatically
                     bool correct = string.Equals(given, q.CorrectAnswer, StringComparison.OrdinalIgnoreCase);
-                    answer.MarksAwarded = correct ? q.Marks : 0;
+                    marks = correct ? q.Marks : 0;
                 }
 
-                score += answer.MarksAwarded ?? 0;
-                _db.Answers.Add(answer);
+                score += marks ?? 0;
+                commands.Add((
+                    "INSERT INTO Answers (AttemptId, QuestionId, AnswerText, MarksAwarded) VALUES (@attemptId, @questionId, @text, @marks)",
+                    new (string, object)[] { ("@attemptId", attemptId), ("@questionId", q.QuestionId), ("@text", given), ("@marks", marks) }));
             }
 
-            attempt.SubmittedAt = DateTime.Now;
-            attempt.Score = score;
-            attempt.IsFullyGraded = fullyGraded;
-            attempt.Passed = score >= quiz.PassingMark;
-            await _db.SaveChangesAsync();   // the answers and the result are saved together (NFR-5)
+            commands.Add((
+                @"UPDATE Attempts SET SubmittedAt = @submitted, Score = @score, Passed = @passed, IsFullyGraded = @graded
+                  WHERE AttemptId = @attemptId",
+                new (string, object)[]
+                {
+                    ("@submitted", DateTime.Now), ("@score", score), ("@passed", score >= quiz.PassingMark ? 1 : 0),
+                    ("@graded", fullyGraded ? 1 : 0), ("@attemptId", attemptId)
+                }));
+
+            await _db.RunTransactionAsync(commands);
 
             if (tooLate) TempData["Error"] = "The time was over, so your answers were not accepted.";
             return RedirectToAction("Result", new { attemptId });
         }
 
-        // FR-6.5 score and pass / fail, FR-6.6 review of the answers
         public async Task<IActionResult> Result(int attemptId)
         {
             Attempt attempt = await GetOwnAttempt(attemptId);
             if (attempt == null) return NotFound();
             if (attempt.SubmittedAt == null) return RedirectToAction("Take", new { attemptId });
 
-            Quiz quiz = await _db.Quizzes.FindAsync(attempt.QuizId);
-            List<Question> questions = await _db.Questions.Where(q => q.QuizId == quiz.QuizId).OrderBy(q => q.QuestionId).ToListAsync();
-            List<Answer> answers = await _db.Answers.Where(a => a.AttemptId == attemptId).ToListAsync();
+            Quiz quiz = await GetQuiz(attempt.QuizId);
+            List<Question> questions = await GetQuestions(quiz.QuizId);
+            var answers = await _db.ListAsync(
+                "SELECT AnswerId, AttemptId, QuestionId, AnswerText, MarksAwarded FROM Answers WHERE AttemptId = @id",
+                Mappers.Answer, ("@id", attemptId));
+            int used = await _db.CountAsync("SELECT COUNT(*) FROM Attempts WHERE QuizId = @quizId AND LearnerId = @userId",
+                ("@quizId", quiz.QuizId), ("@userId", attempt.LearnerId));
 
-            int used = await _db.Attempts.CountAsync(a => a.QuizId == quiz.QuizId && a.LearnerId == attempt.LearnerId);
-
-            QuizResultViewModel model = new QuizResultViewModel
+            return View(new QuizResultViewModel
             {
-                Attempt = attempt,
-                Quiz = quiz,
-                Questions = questions,
+                Attempt = attempt, Quiz = quiz, Questions = questions,
                 Answers = answers.ToDictionary(a => a.QuestionId),
                 TotalMarks = questions.Sum(q => q.Marks),
                 AttemptsUsed = used,
                 CanRetake = quiz.IsPublished && used < quiz.MaxAttempts
-            };
-            return View(model);
-        }
-
-        // An attempt is private: only the learner who made it can open it (NFR-3)
-        private async Task<Attempt> GetOwnAttempt(int attemptId)
-        {
-            int userId = User.GetUserId();
-            return await _db.Attempts.FirstOrDefaultAsync(a => a.AttemptId == attemptId && a.LearnerId == userId);
+            });
         }
     }
 }
