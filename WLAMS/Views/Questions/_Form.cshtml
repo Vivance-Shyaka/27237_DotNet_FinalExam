@@ -1,0 +1,75 @@
+@model Question
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<input type="hidden" asp-for="QuestionId" />
+<input type="hidden" asp-for="QuizId" />
+<div class="mb-3">
+    <label asp-for="QuestionText" class="form-label"></label>
+    <textarea asp-for="QuestionText" class="form-control" rows="2"></textarea>
+    <span asp-validation-for="QuestionText" class="text-danger"></span>
+</div>
+<div class="row">
+    <div class="col-md-6 mb-3">
+        <label asp-for="QuestionType" class="form-label"></label>
+        <select asp-for="QuestionType" id="questionType" class="form-select">
+            <option value="MultipleChoice">Multiple choice</option>
+            <option value="TrueFalse">True / False</option>
+            <option value="ShortAnswer">Short answer (graded by the instructor)</option>
+        </select>
+        <span asp-validation-for="QuestionType" class="text-danger"></span>
+    </div>
+    <div class="col-md-6 mb-3">
+        <label asp-for="Marks" class="form-label"></label>
+        <input asp-for="Marks" class="form-control" />
+        <span asp-validation-for="Marks" class="text-danger"></span>
+    </div>
+</div>
+
+<!-- Only for multiple choice -->
+<div id="mcBox">
+    <div class="row">
+        <div class="col-md-6 mb-3"><label asp-for="OptionA" class="form-label"></label><input asp-for="OptionA" class="form-control" /><span asp-validation-for="OptionA" class="text-danger"></span></div>
+        <div class="col-md-6 mb-3"><label asp-for="OptionB" class="form-label"></label><input asp-for="OptionB" class="form-control" /><span asp-validation-for="OptionB" class="text-danger"></span></div>
+        <div class="col-md-6 mb-3"><label asp-for="OptionC" class="form-label"></label><input asp-for="OptionC" class="form-control" /><span asp-validation-for="OptionC" class="text-danger"></span></div>
+        <div class="col-md-6 mb-3"><label asp-for="OptionD" class="form-label"></label><input asp-for="OptionD" class="form-control" /><span asp-validation-for="OptionD" class="text-danger"></span></div>
+    </div>
+</div>
+
+<!-- Correct answer: the list changes with the type -->
+<div class="mb-3" id="answerBox">
+    <label class="form-label">Correct answer</label>
+    <select id="correctAnswer" name="CorrectAnswer" class="form-select"></select>
+    <span asp-validation-for="CorrectAnswer" class="text-danger"></span>
+</div>
+<button type="submit" class="btn btn-primary">Save</button>
+<a asp-controller="Quizzes" asp-action="Details" asp-route-id="@Model.QuizId" class="btn btn-secondary">Cancel</a>
+
+<script>
+    // Shows / hides the fields that depend on the question type
+    var current = "@Model.CorrectAnswer";
+    function refreshForm() {
+        var type = document.getElementById("questionType").value;
+        var select = document.getElementById("correctAnswer");
+        var options = [];
+        if (type === "MultipleChoice") options = ["A", "B", "C", "D"];
+        if (type === "TrueFalse") options = ["True", "False"];
+
+        document.getElementById("mcBox").style.display = (type === "MultipleChoice") ? "block" : "none";
+        document.getElementById("answerBox").style.display = (type === "ShortAnswer") ? "none" : "block";
+
+        select.innerHTML = "";
+        var empty = document.createElement("option");
+        empty.value = ""; empty.text = "-- select --";
+        select.appendChild(empty);
+        options.forEach(function (o) {
+            var opt = document.createElement("option");
+            opt.value = o; opt.text = o;
+            if (o === current) opt.selected = true;
+            select.appendChild(opt);
+        });
+    }
+    document.getElementById("questionType").addEventListener("change", function () {
+        current = "";
+        refreshForm();
+    });
+    refreshForm();
+</script>

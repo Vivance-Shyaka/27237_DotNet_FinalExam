@@ -1,0 +1,12 @@
+@model Quiz
+@{
+    ViewData["Title"] = "Delete quiz";
+}
+<h2 class="page-title">Delete quiz</h2>
+<div class="alert alert-danger">
+    Are you sure you want to delete the quiz <strong>@Model.Title</strong>? Its questions and all learners' results will be deleted too.
+</div>
+<form asp-action="Delete" asp-route-id="@Model.QuizId" method="post">
+    <button type="submit" class="btn btn-danger">Yes, delete</button>
+    <a asp-action="Details" asp-route-id="@Model.QuizId" class="btn btn-secondary">Cancel</a>
+</form>

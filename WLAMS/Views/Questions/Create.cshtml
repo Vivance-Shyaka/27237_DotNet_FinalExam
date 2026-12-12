@@ -1,0 +1,9 @@
+@model Question
+@{
+    ViewData["Title"] = "New question";
+}
+<h2 class="page-title">New question for "@ViewBag.QuizTitle"</h2>
+<div class="card"><div class="card-body">
+    <form asp-action="Create" method="post"><partial name="_Form" model="Model" /></form>
+</div></div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

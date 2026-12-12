@@ -1,0 +1,71 @@
+@model Quiz
+@{
+    ViewData["Title"] = Model.Title;
+    bool isOwner = User.IsInRole("Instructor");
+    int totalMarks = Model.Questions.Sum(q => q.Marks);
+}
+<div class="page-title">
+    <h2>@Model.Title
+        @if (Model.IsPublished) { <span class="badge bg-success fs-6">Published</span> } else { <span class="badge bg-warning text-dark fs-6">Draft</span> }
+    </h2>
+    <p class="text-muted">
+        Course: @Model.Course.Title |
+        Time limit: @(Model.TimeLimitMinutes == null ? "none" : Model.TimeLimitMinutes + " min") |
+        Passing mark: @Model.PassingMark / @totalMarks |
+        Attempts allowed: @Model.MaxAttempts
+    </p>
+    @if (Model.PassingMark > totalMarks)
+    {
+        <div class="alert alert-warning">The passing mark is higher than the total marks of the questions (@totalMarks).</div>
+    }
+    <form asp-action="TogglePublish" asp-route-id="@Model.QuizId" method="post" class="d-inline">
+        <button type="submit" class="btn btn-warning">@(Model.IsPublished ? "Unpublish" : "Publish")</button>
+    </form>
+    @if (isOwner)
+    {
+        <a asp-action="Edit" asp-route-id="@Model.QuizId" class="btn btn-outline-secondary">Edit settings</a>
+        <a asp-controller="Results" asp-action="Quiz" asp-route-quizId="@Model.QuizId" class="btn btn-outline-primary">Learners' results</a>
+    }
+    <a asp-action="Delete" asp-route-id="@Model.QuizId" class="btn btn-outline-danger">Delete quiz</a>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h4>Questions (@Model.Questions.Count)</h4>
+    @if (isOwner)
+    {
+        <a asp-controller="Questions" asp-action="Create" asp-route-quizId="@Model.QuizId" class="btn btn-sm btn-primary">+ Add question</a>
+    }
+</div>
+<div class="card"><div class="card-body table-responsive">
+    <table class="table align-middle">
+        <thead><tr><th>#</th><th>Question</th><th>Type</th><th>Correct answer</th><th>Marks</th>@if (isOwner) { <th style="width:140px">Actions</th> }</tr></thead>
+        <tbody>
+        @{ int n = 0; }
+        @foreach (var q in Model.Questions.OrderBy(q => q.QuestionId))
+        {
+            n++;
+            <tr>
+                <td>@n</td>
+                <td>@q.QuestionText
+                    @if (q.QuestionType == "MultipleChoice")
+                    {
+                        <br /><small class="text-muted">A) @q.OptionA &nbsp; B) @q.OptionB &nbsp; C) @q.OptionC &nbsp; D) @q.OptionD</small>
+                    }
+                </td>
+                <td>@q.QuestionType</td>
+                <td>@(q.QuestionType == "ShortAnswer" ? "graded by instructor" : q.CorrectAnswer)</td>
+                <td>@q.Marks</td>
+                @if (isOwner)
+                {
+                    <td>
+                        <a asp-controller="Questions" asp-action="Edit" asp-route-id="@q.QuestionId" class="btn btn-sm btn-outline-secondary">Edit</a>
+                        <a asp-controller="Questions" asp-action="Delete" asp-route-id="@q.QuestionId" class="btn btn-sm btn-outline-danger">Delete</a>
+                    </td>
+                }
+            </tr>
+        }
+        @if (!Model.Questions.Any()) { <tr><td colspan="6" class="text-center text-muted">No questions yet.</td></tr> }
+        </tbody>
+    </table>
+</div></div>
+<a asp-controller="Courses" asp-action="Details" asp-route-id="@Model.CourseId" class="btn btn-secondary mt-3">Back to course</a>
