@@ -1,0 +1,30 @@
+@model Lesson
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<input type="hidden" asp-for="LessonId" />
+<input type="hidden" asp-for="ModuleId" />
+<div class="mb-3">
+    <label asp-for="Title" class="form-label"></label>
+    <input asp-for="Title" class="form-control" />
+    <span asp-validation-for="Title" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="LessonType" class="form-label"></label>
+    <select asp-for="LessonType" class="form-select">
+        <option value="Text">Text</option>
+        <option value="Video">Video (paste the link)</option>
+        <option value="Document">Document (paste the link)</option>
+    </select>
+    <span asp-validation-for="LessonType" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Content" class="form-label"></label>
+    <textarea asp-for="Content" class="form-control" rows="6"></textarea>
+    <span asp-validation-for="Content" class="text-danger"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="SortOrder" class="form-label"></label>
+    <input asp-for="SortOrder" class="form-control" />
+    <span asp-validation-for="SortOrder" class="text-danger"></span>
+</div>
+<button type="submit" class="btn btn-primary">Save</button>
+<a asp-controller="Courses" asp-action="Index" class="btn btn-secondary">Cancel</a>

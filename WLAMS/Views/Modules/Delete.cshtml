@@ -1,0 +1,12 @@
+@model Module
+@{
+    ViewData["Title"] = "Delete module";
+}
+<h2 class="page-title">Delete module</h2>
+<div class="alert alert-danger">
+    Are you sure you want to delete the module <strong>@Model.Title</strong> and all its lessons?
+</div>
+<form asp-action="Delete" asp-route-id="@Model.ModuleId" method="post">
+    <button type="submit" class="btn btn-danger">Yes, delete</button>
+    <a asp-controller="Courses" asp-action="Details" asp-route-id="@Model.CourseId" class="btn btn-secondary">Cancel</a>
+</form>

@@ -1,0 +1,69 @@
+@model List<Course>
+@{
+    bool isLearner = User.IsInRole("Learner");
+    bool isInstructor = User.IsInRole("Instructor");
+    List<int> enrolledIds = ViewBag.EnrolledIds as List<int> ?? new List<int>();
+    ViewData["Title"] = isLearner ? "Browse courses" : isInstructor ? "My courses" : "All courses";
+}
+<div class="d-flex justify-content-between align-items-center page-title">
+    <h2>@ViewData["Title"]</h2>
+    @if (isInstructor)
+    {
+        <a asp-action="Create" class="btn btn-primary">+ New course</a>
+    }
+</div>
+
+<!-- Search (FR-3.1) -->
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-5"><input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Search by title or description" /></div>
+    <div class="col-md-4"><select name="categoryId" asp-items="ViewBag.Categories" class="form-select"><option value="">All categories</option></select></div>
+    <div class="col-md-3"><button type="submit" class="btn btn-outline-primary">Search</button> <a asp-action="Index" class="btn btn-link">Clear</a></div>
+</form>
+
+<div class="card"><div class="card-body table-responsive">
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Title</th><th>Category</th><th>Instructor</th><th>Status</th><th style="width:230px">Actions</th></tr></thead>
+        <tbody>
+        @foreach (var c in Model)
+        {
+            <tr>
+                <td><strong>@c.Title</strong><br /><small class="text-muted">@(c.Description.Length > 90 ? c.Description.Substring(0, 90) + "..." : c.Description)</small></td>
+                <td>@c.Category.CategoryName</td>
+                <td>@c.Instructor.FullName</td>
+                <td>
+                    @if (c.IsPublished) { <span class="badge bg-success">Published</span> }
+                    else { <span class="badge bg-warning text-dark">Draft</span> }
+                </td>
+                <td>
+                    <a asp-action="Details" asp-route-id="@c.CourseId" class="btn btn-sm btn-outline-primary">Details</a>
+                    @if (isLearner)
+                    {
+                        @if (enrolledIds.Contains(c.CourseId))
+                        {
+                            <a asp-controller="Study" asp-action="Index" asp-route-courseId="@c.CourseId" class="btn btn-sm btn-success">Study</a>
+                        }
+                        else
+                        {
+                            <form asp-controller="Enrollments" asp-action="Enroll" asp-route-courseId="@c.CourseId" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-primary">Enrol</button>
+                            </form>
+                        }
+                    }
+                    @if (isInstructor)
+                    {
+                        <a asp-action="Edit" asp-route-id="@c.CourseId" class="btn btn-sm btn-outline-secondary">Edit</a>
+                    }
+                    @if (!isLearner)
+                    {
+                        <a asp-action="Delete" asp-route-id="@c.CourseId" class="btn btn-sm btn-outline-danger">Delete</a>
+                    }
+                </td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="5" class="text-center text-muted">No courses found.</td></tr>
+        }
+        </tbody>
+    </table>
+</div></div>
