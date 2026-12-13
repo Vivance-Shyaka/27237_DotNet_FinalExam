@@ -2,3 +2,6 @@ bin/
 obj/
 .vs/
 *.user
+ui-verify/
+ui-verify2/
+*.png

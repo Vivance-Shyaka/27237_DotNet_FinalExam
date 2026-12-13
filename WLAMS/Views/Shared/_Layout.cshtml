@@ -11,7 +11,10 @@
 
     <nav class="navbar navbar-expand-lg navbar-dark app-nav">
         <div class="container">
-            <a class="navbar-brand" asp-controller="Home" asp-action="Index">WLAMS</a>
+            <a class="navbar-brand brand-lockup" asp-controller="Home" asp-action="Index">
+                <span class="brand-mark">W</span>
+                <span><strong>WLAMS</strong><small>LEARN. GROW. ACHIEVE.</small></span>
+            </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainMenu">
                 <span class="navbar-toggler-icon"></span>
             </button>
@@ -59,7 +62,7 @@
         </div>
     </nav>
 
-    <div class="container">
+    <div class="container app-content">
 
         @if (TempData["Success"] != null)
         {
@@ -81,7 +84,7 @@
         </main>
     </div>
 
-    <footer>
+    <footer class="app-footer">
         <div class="container text-center">WLAMS &middot; Web-Based Learning and Assessment Management System &middot; Vivance SHYAKA 27237</div>
     </footer>
 
