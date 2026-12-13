@@ -8,8 +8,8 @@
     <link rel="stylesheet" href="~/css/site.css" />
 </head>
 <body>
-    <!-- Navigation menu: the links shown depend on the role of the logged-in user -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+
+    <nav class="navbar navbar-expand-lg navbar-dark app-nav">
         <div class="container">
             <a class="navbar-brand" asp-controller="Home" asp-action="Index">WLAMS</a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainMenu">
@@ -60,7 +60,7 @@
     </nav>
 
     <div class="container">
-        <!-- Success / error feedback shown after an operation (TempData lives for one redirect) -->
+
         @if (TempData["Success"] != null)
         {
             <div class="alert alert-success alert-dismissible fade show mt-3" role="alert">
@@ -81,8 +81,8 @@
         </main>
     </div>
 
-    <footer class="text-center">
-        WLAMS - Web-Based Learning and Assessment Management System | Vivance SHYAKA 27237
+    <footer>
+        <div class="container text-center">WLAMS &middot; Web-Based Learning and Assessment Management System &middot; Vivance SHYAKA 27237</div>
     </footer>
 
     <script src="~/lib/jquery/jquery.min.js"></script>

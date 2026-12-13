@@ -13,7 +13,7 @@
     }
 </div>
 
-<!-- Search (FR-3.1) -->
+
 <form method="get" class="row g-2 mb-3">
     <div class="col-md-5"><input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Search by title or description" /></div>
     <div class="col-md-4"><select name="categoryId" asp-items="ViewBag.Categories" class="form-select"><option value="">All categories</option></select></div>
@@ -28,8 +28,8 @@
         {
             <tr>
                 <td><strong>@c.Title</strong><br /><small class="text-muted">@(c.Description.Length > 90 ? c.Description.Substring(0, 90) + "..." : c.Description)</small></td>
-                <td>@c.Category.CategoryName</td>
-                <td>@c.Instructor.FullName</td>
+                <td>@c.CategoryName</td>
+                <td>@c.InstructorName</td>
                 <td>
                     @if (c.IsPublished) { <span class="badge bg-success">Published</span> }
                     else { <span class="badge bg-warning text-dark">Draft</span> }

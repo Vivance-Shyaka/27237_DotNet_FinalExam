@@ -9,7 +9,7 @@
         @if (Model.IsPublished) { <span class="badge bg-success fs-6">Published</span> } else { <span class="badge bg-warning text-dark fs-6">Draft</span> }
     </h2>
     <p class="text-muted">
-        Course: @Model.Course.Title |
+        Course: @Model.CourseTitle |
         Time limit: @(Model.TimeLimitMinutes == null ? "none" : Model.TimeLimitMinutes + " min") |
         Passing mark: @Model.PassingMark / @totalMarks |
         Attempts allowed: @Model.MaxAttempts

@@ -3,7 +3,7 @@
     ViewData["Title"] = "Grade answers";
     int number = 0;
 }
-<h2 class="page-title">@Model.Attempt.Learner.FullName - @Model.Quiz.Title</h2>
+<h2 class="page-title">@Model.Attempt.LearnerName - @Model.Quiz.Title</h2>
 <p class="text-muted">Current score: @Model.Attempt.Score / @Model.TotalMarks | Passing mark: @Model.Quiz.PassingMark</p>
 
 <form asp-action="Grade" asp-route-attemptId="@Model.Attempt.AttemptId" method="post">

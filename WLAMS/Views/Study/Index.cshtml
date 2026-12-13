@@ -14,7 +14,7 @@
     }
 </div>
 
-@foreach (var m in Model.Course.Modules.OrderBy(m => m.SortOrder))
+@foreach (var m in Model.Modules.OrderBy(m => m.SortOrder))
 {
     <div class="card mb-2"><div class="card-body">
         <h5>@m.SortOrder. @m.Title</h5>
@@ -33,7 +33,7 @@
         </ul>
     </div></div>
 }
-@if (!Model.Course.Modules.Any()) { <p class="text-muted">The instructor has not added any lesson yet.</p> }
+@if (!Model.Modules.Any()) { <p class="text-muted">The instructor has not added any lesson yet.</p> }
 
 <h4 class="mt-4">Quizzes</h4>
 <div class="card"><ul class="list-group list-group-flush">

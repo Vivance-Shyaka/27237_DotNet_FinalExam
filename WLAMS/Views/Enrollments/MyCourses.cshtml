@@ -11,7 +11,7 @@
             <h5 class="card-title">@r.Course.Title
                 @if (!r.Course.IsPublished) { <span class="badge bg-secondary">Unpublished</span> }
             </h5>
-            <p class="text-muted mb-2">@r.Course.Category.CategoryName</p>
+            <p class="text-muted mb-2">@r.Course.CategoryName</p>
             <div class="progress mb-1"><div class="progress-bar" style="width:@(r.Percent)%">@r.Percent%</div></div>
             <small class="text-muted">@r.Done of @r.Total lessons completed</small>
             <div class="mt-3">

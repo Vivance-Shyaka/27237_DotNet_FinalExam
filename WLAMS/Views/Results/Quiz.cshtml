@@ -5,7 +5,7 @@
     ViewData["Title"] = "Results of " + quiz.Title;
 }
 <h2 class="page-title">Results: @quiz.Title</h2>
-<p class="text-muted">Course: @quiz.Course.Title | Passing mark: @quiz.PassingMark / @total</p>
+<p class="text-muted">Course: @quiz.CourseTitle | Passing mark: @quiz.PassingMark / @total</p>
 <div class="card"><div class="card-body table-responsive">
     <table class="table table-hover align-middle">
         <thead><tr><th>Learner</th><th>Submitted</th><th>Score</th><th>Result</th><th></th></tr></thead>
@@ -13,7 +13,7 @@
         @foreach (var a in Model)
         {
             <tr>
-                <td>@a.Learner.FullName<br /><small class="text-muted">@a.Learner.Email</small></td>
+                <td>@a.LearnerName<br /><small class="text-muted">@a.LearnerEmail</small></td>
                 <td>@a.SubmittedAt?.ToString("yyyy-MM-dd HH:mm")</td>
                 <td>@a.Score / @total</td>
                 <td>

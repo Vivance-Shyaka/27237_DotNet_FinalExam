@@ -4,12 +4,17 @@
 }
 @if (!User.Identity.IsAuthenticated)
 {
-    <div class="p-5 my-4 bg-white rounded-3 shadow-sm">
-        <h1 class="display-5">Web-Based Learning and Assessment Management System</h1>
-        <p class="lead">WLAMS lets learners study online and take quizzes at their own pace. Instructors create courses and quizzes,
-            learners study and take the quizzes, and administrators manage the system.</p>
-        <a asp-controller="Account" asp-action="Login" class="btn btn-primary btn-lg me-2">Login</a>
-        <a asp-controller="Account" asp-action="Register" class="btn btn-outline-primary btn-lg">Register</a>
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card mt-5"><div class="card-body p-4">
+                <h1 class="h3">Web-Based Learning and Assessment Management System</h1>
+                <p class="text-muted mt-3">WLAMS lets learners study online and take quizzes at their own pace.
+                    Instructors create courses and quizzes, learners study and take the quizzes,
+                    and administrators manage the users, categories and content.</p>
+                <a asp-controller="Account" asp-action="Login" class="btn btn-primary me-2">Login</a>
+                <a asp-controller="Account" asp-action="Register" class="btn btn-outline-secondary">Create an account</a>
+            </div></div>
+        </div>
     </div>
 }
 else
@@ -39,7 +44,7 @@ else
         @foreach (var a in Model.RecentAttempts)
         {
             <li class="list-group-item d-flex justify-content-between">
-                <span>@a.Quiz.Title - @a.SubmittedAt?.ToString("yyyy-MM-dd HH:mm")</span>
+                <span>@a.QuizTitle - @a.SubmittedAt?.ToString("yyyy-MM-dd HH:mm")</span>
                 <span>@a.Score @if (a.Passed == true) { <span class="badge bg-success">Passed</span> } else { <span class="badge bg-danger">Failed</span> }</span>
             </li>
         }
@@ -49,9 +54,9 @@ else
     else if (User.IsInRole("Instructor"))
     {
         <div class="row mb-3">
-            <div class="col-md-4"><div class="card text-center"><div class="card-body"><h2>@Model.InstructorCourses.Count</h2>My courses</div></div></div>
-            <div class="col-md-4"><div class="card text-center"><div class="card-body"><h2>@Model.InstructorCourses.Sum(c => c.Learners)</h2>Enrolments</div></div></div>
-            <div class="col-md-4"><div class="card text-center"><div class="card-body"><h2>@Model.PendingGrading</h2>Answers waiting for grading</div></div></div>
+            <div class="col-md-4"><div class="card stat"><div class="card-body"><span class="stat-number">@Model.InstructorCourses.Count</span>My courses</div></div></div>
+            <div class="col-md-4"><div class="card stat"><div class="card-body"><span class="stat-number">@Model.InstructorCourses.Sum(c => c.Learners)</span>Enrolments</div></div></div>
+            <div class="col-md-4"><div class="card stat"><div class="card-body"><span class="stat-number">@Model.PendingGrading</span>Answers waiting for grading</div></div></div>
         </div>
         <h4>My courses and learners</h4>
         <div class="card mb-3"><div class="card-body table-responsive"><table class="table align-middle">
@@ -73,7 +78,7 @@ else
         @foreach (var a in Model.RecentAttempts)
         {
             <li class="list-group-item d-flex justify-content-between">
-                <span>@a.Learner.FullName - @a.Quiz.Title</span>
+                <span>@a.LearnerName - @a.QuizTitle</span>
                 <span>@a.Score @if (a.Passed == true) { <span class="badge bg-success">Passed</span> } else { <span class="badge bg-danger">Failed</span> }
                     @if (!a.IsFullyGraded) { <span class="badge bg-warning text-dark">Needs grading</span> }</span>
             </li>
@@ -84,10 +89,10 @@ else
     else if (User.IsInRole("Administrator"))
     {
         <div class="row">
-            <div class="col-md-3 mb-3"><div class="card text-center"><div class="card-body"><h2>@Model.UsersCount</h2>Users<br /><a asp-controller="Users" asp-action="Index">Manage</a></div></div></div>
-            <div class="col-md-3 mb-3"><div class="card text-center"><div class="card-body"><h2>@Model.CategoriesCount</h2>Categories<br /><a asp-controller="Categories" asp-action="Index">Manage</a></div></div></div>
-            <div class="col-md-3 mb-3"><div class="card text-center"><div class="card-body"><h2>@Model.CoursesCount</h2>Courses<br /><a asp-controller="Courses" asp-action="Index">View</a></div></div></div>
-            <div class="col-md-3 mb-3"><div class="card text-center"><div class="card-body"><h2>@Model.QuizzesCount</h2>Quizzes</div></div></div>
+            <div class="col-md-3 mb-3"><div class="card stat"><div class="card-body"><span class="stat-number">@Model.UsersCount</span>Users<br /><a asp-controller="Users" asp-action="Index">Manage</a></div></div></div>
+            <div class="col-md-3 mb-3"><div class="card stat"><div class="card-body"><span class="stat-number">@Model.CategoriesCount</span>Categories<br /><a asp-controller="Categories" asp-action="Index">Manage</a></div></div></div>
+            <div class="col-md-3 mb-3"><div class="card stat"><div class="card-body"><span class="stat-number">@Model.CoursesCount</span>Courses<br /><a asp-controller="Courses" asp-action="Index">View</a></div></div></div>
+            <div class="col-md-3 mb-3"><div class="card stat"><div class="card-body"><span class="stat-number">@Model.QuizzesCount</span>Quizzes</div></div></div>
         </div>
     }
 }

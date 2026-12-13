@@ -46,7 +46,6 @@
     @if (Model.SecondsLeft != null)
     {
         <script>
-            // Countdown timer (FR-6.2). When it reaches 0 the form is submitted automatically.
             var secondsLeft = @Model.SecondsLeft;
             var timerBox = document.getElementById("timer");
 
@@ -63,7 +62,7 @@
                     secondsLeft = 0;
                     showTime();
                     clearInterval(countdown);
-                    document.getElementById("quizForm").submit();   // submit() does not ask the confirmation
+                    document.getElementById("quizForm").submit();   // submit() skips the confirm box
                 } else {
                     showTime();
                 }

@@ -1,29 +1,27 @@
 # WLAMS - Web-Based Learning and Assessment Management System
-Student: Vivance SHYAKA - ID 27237
-ASP.NET Core MVC (.NET 10) + Entity Framework Core + MariaDB/MySQL (XAMPP)
+Vivance SHYAKA - 27237
+ASP.NET Core MVC (.NET 10), C#, MySql.Data (ADO.NET), MariaDB/MySQL on XAMPP
 
-## Run it (short version)
-1. XAMPP Control Panel: Start **Apache** and **MySQL**.
-2. phpMyAdmin (http://localhost/phpmyadmin) -> Import -> `Database/WLAMS_Database.sql`.
-3. Open `WLAMS.sln` in Visual Studio -> press **F5** (profile "https").
+## Run
+1. XAMPP Control Panel: start Apache and MySQL.
+2. phpMyAdmin: Import `Database/WLAMS_Database.sql` (creates the database `wlams_27237`).
+3. Open `WLAMS.sln` in Visual Studio and press F5 (profile "https").
 
-## Test accounts (password for all: `Pass@123`)
-| Role          | Email                  |
-|---------------|------------------------|
-| Administrator | admin@wlams.com        |
-| Instructor    | instructor@wlams.com   |
-| Learner       | alice@wlams.com        |
-| Learner       | bob@wlams.com          |
+## Test accounts (password `Pass@123`)
+| Role          | Email                |
+|---------------|----------------------|
+| Administrator | admin@wlams.com      |
+| Instructor    | instructor@wlams.com |
+| Learner       | alice@wlams.com      |
+| Learner       | bob@wlams.com        |
 
-## Folder map
-- `Models/`      one class per table + `ViewModels.cs` (data carried between controller and view)
-- `Data/`        `AppDbContext.cs` (database connection), `Helpers.cs` (password hash, progress %)
-- `Controllers/` one controller per feature (Account, Users, Categories, Courses, Modules, Lessons,
-                 Enrollments, Study, Quizzes, Questions, TakeQuiz, Results, Home)
-- `Views/`       Razor pages, one folder per controller; `Shared/_Layout.cshtml` = menu and page frame
-- `Program.cs`   start-up: MVC, database, login cookie, routing
+## Structure
+- `Models/`      table classes, validation rules, view models
+- `Data/`        `DbConnectionFactory` (opens the connection), `Db` (runs the SQL commands),
+                 `Mappers` (row to object), `Helpers` (password hash, progress %)
+- `Controllers/` one controller per feature
+- `Views/`       Razor pages; `Shared/_Layout.cshtml` is the menu and page frame
 - `appsettings.json` connection string
-- `Database/`    the SQL script
+- `Database/`    SQL script
 
-## Git history = one commit per requirement
-Run `git log --oneline` to see them.
+`git log --oneline` shows the commits.

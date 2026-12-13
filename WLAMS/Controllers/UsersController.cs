@@ -156,7 +156,7 @@ namespace WLAMS.Controllers
             int related = await _db.CountAsync(
                 @"SELECT (SELECT COUNT(*) FROM Courses WHERE InstructorId = @id)
                        + (SELECT COUNT(*) FROM Enrollments WHERE LearnerId = @id)
-                       + (SELECT COUNT(*) FROM Attempts WHERE LearnerId = @id)", ("@id", id));
+                       + (SELECT COUNT(*) FROM Attempts WHERE LearnerId = @id) AS Total", ("@id", id));
             if (related > 0)
             {
                 TempData["Error"] = "This user has courses, enrolments or quiz attempts and cannot be deleted. Deactivate the account instead.";

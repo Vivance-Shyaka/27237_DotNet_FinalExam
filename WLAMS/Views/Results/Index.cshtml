@@ -10,7 +10,7 @@
         @foreach (var r in Model)
         {
             <tr>
-                <td>@r.Quiz.Course.Title</td>
+                <td>@r.Quiz.CourseTitle</td>
                 <td>@r.Quiz.Title</td>
                 <td>@r.Attempts</td>
                 <td>@if (r.Pending > 0) { <span class="badge bg-warning text-dark">@r.Pending</span> } else { <span>0</span> }</td>

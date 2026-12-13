@@ -1,9 +1,9 @@
-@model List<CourseProgressRow>
+@model List<LearnerProgressRow>
 @{
     Course course = ViewBag.Course;
     ViewData["Title"] = "Enrolled learners";
 }
-<h2 class="page-title">Learners enrolled in "@course.Title"</h2>
+<h2 class="page-title">Learners enrolled in @course.Title</h2>
 <div class="card"><div class="card-body table-responsive">
     <table class="table table-hover align-middle">
         <thead><tr><th>Learner</th><th>Email</th><th>Enrolled on</th><th>Progress</th></tr></thead>
@@ -11,12 +11,12 @@
         @foreach (var r in Model)
         {
             <tr>
-                <td>@r.Enrollment.Learner.FullName</td>
-                <td>@r.Enrollment.Learner.Email</td>
-                <td>@r.Enrollment.EnrolledAt.ToString("yyyy-MM-dd")</td>
+                <td>@r.LearnerName</td>
+                <td>@r.LearnerEmail</td>
+                <td>@r.EnrolledAt.ToString("yyyy-MM-dd")</td>
                 <td style="min-width:200px">
-                    <div class="progress"><div class="progress-bar" style="width:@(r.Percent)%">@r.Percent%</div></div>
-                    <small class="text-muted">@r.Done of @r.Total lessons</small>
+                    <div class="progress"><div class="progress-bar" style="width:@(r.Percent)%"></div></div>
+                    <small class="text-muted">@r.Done of @r.Total lessons (@r.Percent%)</small>
                 </td>
             </tr>
         }
@@ -24,4 +24,4 @@
         </tbody>
     </table>
 </div></div>
-<a asp-action="Details" asp-route-id="@course.CourseId" class="btn btn-secondary mt-3">Back to course</a>
+<a asp-action="Details" asp-route-id="@course.CourseId" class="btn btn-outline-secondary mt-3">Back to course</a>

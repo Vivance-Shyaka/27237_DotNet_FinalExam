@@ -11,8 +11,8 @@
         @foreach (var a in Model)
         {
             <tr>
-                <td>@a.Quiz.Title</td>
-                <td>@a.Quiz.Course.Title</td>
+                <td>@a.QuizTitle</td>
+                <td>@a.CourseTitle</td>
                 <td>@a.SubmittedAt?.ToString("yyyy-MM-dd HH:mm")</td>
                 <td>@a.Score / @(totals.ContainsKey(a.QuizId) ? totals[a.QuizId] : 0)</td>
                 <td>
