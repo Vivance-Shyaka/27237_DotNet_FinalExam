@@ -5,7 +5,8 @@ namespace WLAMS.Models
     public class RegisterViewModel
     {
         [Required(ErrorMessage = "Full name is required")]
-        [StringLength(100)]
+        [StringLength(100, MinimumLength = 2, ErrorMessage = "Full name must be between 2 and 100 characters")]
+        [RegularExpression(@"^[\p{L}][\p{L}\s.'-]*$", ErrorMessage = "Full name can contain letters, spaces, apostrophes, periods, and hyphens only")]
         [Display(Name = "Full name")]
         public string FullName { get; set; }
 
@@ -16,6 +17,7 @@ namespace WLAMS.Models
 
         [Required(ErrorMessage = "Password is required")]
         [StringLength(50, MinimumLength = 6, ErrorMessage = "Password must have 6 to 50 characters")]
+        [RegularExpression(@"^(?=.*[A-Za-z])(?=.*\d).+$", ErrorMessage = "Password must contain at least one letter and one number")]
         [DataType(DataType.Password)]
         public string Password { get; set; }
 
@@ -40,7 +42,8 @@ namespace WLAMS.Models
     public class ProfileViewModel
     {
         [Required(ErrorMessage = "Full name is required")]
-        [StringLength(100)]
+        [StringLength(100, MinimumLength = 2, ErrorMessage = "Full name must be between 2 and 100 characters")]
+        [RegularExpression(@"^[\p{L}][\p{L}\s.'-]*$", ErrorMessage = "Full name can contain letters, spaces, apostrophes, periods, and hyphens only")]
         [Display(Name = "Full name")]
         public string FullName { get; set; }
 
@@ -48,6 +51,7 @@ namespace WLAMS.Models
         public string RoleName { get; set; }
 
         [StringLength(50, MinimumLength = 6, ErrorMessage = "Password must have 6 to 50 characters")]
+        [RegularExpression(@"^$|^(?=.*[A-Za-z])(?=.*\d).+$", ErrorMessage = "Password must contain at least one letter and one number")]
         [DataType(DataType.Password)]
         [Display(Name = "New password (leave empty to keep the current one)")]
         public string NewPassword { get; set; }
@@ -63,7 +67,8 @@ namespace WLAMS.Models
         public int UserId { get; set; }
 
         [Required(ErrorMessage = "Full name is required")]
-        [StringLength(100)]
+        [StringLength(100, MinimumLength = 2, ErrorMessage = "Full name must be between 2 and 100 characters")]
+        [RegularExpression(@"^[\p{L}][\p{L}\s.'-]*$", ErrorMessage = "Full name can contain letters, spaces, apostrophes, periods, and hyphens only")]
         [Display(Name = "Full name")]
         public string FullName { get; set; }
 
@@ -73,10 +78,11 @@ namespace WLAMS.Models
         public string Email { get; set; }
 
         [StringLength(50, MinimumLength = 6, ErrorMessage = "Password must have 6 to 50 characters")]
+        [RegularExpression(@"^$|^(?=.*[A-Za-z])(?=.*\d).+$", ErrorMessage = "Password must contain at least one letter and one number")]
         [DataType(DataType.Password)]
         public string Password { get; set; }
 
-        [Range(1, int.MaxValue, ErrorMessage = "Please select a role")]
+        [Range(1, int.MaxValue, ErrorMessage = "Please select a valid role")]
         [Display(Name = "Role")]
         public int RoleId { get; set; }
 

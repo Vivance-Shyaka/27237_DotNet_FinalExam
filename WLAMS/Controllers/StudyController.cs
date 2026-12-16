@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WLAMS.Data;
 using WLAMS.Models;
+using WLAMS.Services;
 
 namespace WLAMS.Controllers
 {
@@ -9,10 +10,12 @@ namespace WLAMS.Controllers
     public class StudyController : Controller
     {
         private readonly Db _db;
+        private readonly ILearningService _learning;
 
-        public StudyController(Db db)
+        public StudyController(Db db, ILearningService learning)
         {
             _db = db;
+            _learning = learning;
         }
 
         private Task<Enrollment> GetEnrollment(int courseId)
@@ -43,7 +46,7 @@ namespace WLAMS.Controllers
             Course course = await _db.FirstAsync(Mappers.CourseSql + "WHERE c.CourseId = @id", Mappers.Course, ("@id", courseId));
             if (course == null) return NotFound();
 
-            var progress = await Helpers.GetProgress(_db, enrollment.EnrollmentId, courseId);
+            var progress = await _learning.GetProgressAsync(enrollment.EnrollmentId, courseId);
             var doneIds = await _db.ListAsync("SELECT LessonId FROM LessonProgress WHERE EnrollmentId = @id",
                 r => r.GetInt32("LessonId"), ("@id", enrollment.EnrollmentId));
 
@@ -67,7 +70,7 @@ namespace WLAMS.Controllers
             {
                 Course = course,
                 Enrollment = enrollment,
-                Modules = await Helpers.LoadModules(_db, courseId),
+                Modules = await _learning.LoadModulesAsync(courseId),
                 CompletedLessonIds = doneIds.ToHashSet(),
                 Done = progress.done, Total = progress.total, Percent = progress.percent,
                 ContinueLessonId = continueId,
@@ -111,7 +114,7 @@ namespace WLAMS.Controllers
             model.Completed = await _db.CountAsync(
                 "SELECT COUNT(*) FROM LessonProgress WHERE EnrollmentId = @enrollmentId AND LessonId = @lessonId",
                 ("@enrollmentId", enrollment.EnrollmentId), ("@lessonId", id)) > 0;
-            model.Percent = (await Helpers.GetProgress(_db, enrollment.EnrollmentId, model.CourseId)).percent;
+            model.Percent = (await _learning.GetProgressAsync(enrollment.EnrollmentId, model.CourseId)).percent;
 
             return View(model);
         }

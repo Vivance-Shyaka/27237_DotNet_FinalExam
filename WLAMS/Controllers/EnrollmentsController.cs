@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WLAMS.Data;
+using WLAMS.Services;
 
 namespace WLAMS.Controllers
 {
@@ -8,10 +9,12 @@ namespace WLAMS.Controllers
     public class EnrollmentsController : Controller
     {
         private readonly Db _db;
+        private readonly ILearningService _learning;
 
-        public EnrollmentsController(Db db)
+        public EnrollmentsController(Db db, ILearningService learning)
         {
             _db = db;
+            _learning = learning;
         }
 
         [HttpPost]
@@ -39,7 +42,7 @@ namespace WLAMS.Controllers
 
         public async Task<IActionResult> MyCourses()
         {
-            return View(await Helpers.GetMyCourses(_db, User.GetUserId()));
+            return View(await _learning.GetMyCoursesAsync(User.GetUserId()));
         }
     }
 }

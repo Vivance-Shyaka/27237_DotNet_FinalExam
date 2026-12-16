@@ -26,9 +26,11 @@ namespace WLAMS.Controllers
         [HttpPost]
         public async Task<IActionResult> Register(RegisterViewModel model)
         {
+            model.Email = model.Email?.Trim().ToLowerInvariant();
+            model.FullName = model.FullName?.Trim();
             if (!ModelState.IsValid) return View(model);
 
-            string email = model.Email.Trim().ToLower();
+            string email = model.Email;
             int existing = await _db.CountAsync("SELECT COUNT(*) FROM Users WHERE Email = @email", ("@email", email));
             if (existing > 0)
             {
@@ -72,6 +74,11 @@ namespace WLAMS.Controllers
                 ModelState.AddModelError("", "Your account is deactivated. Please contact the administrator.");
                 return View(model);
             }
+            if (string.IsNullOrWhiteSpace(user.RoleName))
+            {
+                ModelState.AddModelError("", "Your account does not have a valid role. Please contact the administrator.");
+                return View(model);
+            }
 
             await SignInUser(user);
 
@@ -97,6 +104,7 @@ namespace WLAMS.Controllers
         public async Task<IActionResult> Profile()
         {
             User user = await _db.FirstAsync(Mappers.UserSql + "WHERE u.UserId = @id", Mappers.User, ("@id", User.GetUserId()));
+            if (user == null) return NotFound();
             return View(new ProfileViewModel { FullName = user.FullName, Email = user.Email, RoleName = user.RoleName });
         }
 
@@ -105,8 +113,10 @@ namespace WLAMS.Controllers
         public async Task<IActionResult> Profile(ProfileViewModel model)
         {
             User user = await _db.FirstAsync(Mappers.UserSql + "WHERE u.UserId = @id", Mappers.User, ("@id", User.GetUserId()));
+            if (user == null) return NotFound();
             model.Email = user.Email;
             model.RoleName = user.RoleName;
+            model.FullName = model.FullName?.Trim();
             if (!ModelState.IsValid) return View(model);
 
             user.FullName = model.FullName.Trim();

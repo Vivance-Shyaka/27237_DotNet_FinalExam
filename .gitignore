@@ -5,3 +5,5 @@ obj/
 ui-verify/
 ui-verify2/
 *.png
+Database/WLAMS_Database.sql
+DEFENSE_NOTES.md

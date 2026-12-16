@@ -27,6 +27,11 @@ namespace WLAMS.Controllers
             return _db.FirstAsync(Mappers.UserSql + "WHERE u.UserId = @id", Mappers.User, ("@id", id));
         }
 
+        private async Task<bool> RoleExists(int roleId)
+        {
+            return await _db.CountAsync("SELECT COUNT(*) FROM Roles WHERE RoleId = @roleId", ("@roleId", roleId)) > 0;
+        }
+
         public async Task<IActionResult> Index()
         {
             var users = await _db.ListAsync(Mappers.UserSql + "ORDER BY u.FullName", Mappers.User);
@@ -43,14 +48,17 @@ namespace WLAMS.Controllers
         [HttpPost]
         public async Task<IActionResult> Create(UserFormViewModel model)
         {
+            model.FullName = model.FullName?.Trim();
+            model.Email = model.Email?.Trim().ToLowerInvariant();
             if (string.IsNullOrEmpty(model.Password))
                 ModelState.AddModelError("Password", "Password is required");
 
-            string email = (model.Email ?? "").Trim().ToLower();
+            string email = model.Email ?? "";
             if (ModelState.IsValid)
             {
                 int existing = await _db.CountAsync("SELECT COUNT(*) FROM Users WHERE Email = @email", ("@email", email));
                 if (existing > 0) ModelState.AddModelError("Email", "This email is already registered.");
+                if (!await RoleExists(model.RoleId)) ModelState.AddModelError("RoleId", "Please select a valid role.");
             }
 
             if (!ModelState.IsValid)
@@ -90,12 +98,15 @@ namespace WLAMS.Controllers
             User user = await Find(id);
             if (user == null) return NotFound();
 
-            string email = (model.Email ?? "").Trim().ToLower();
+            model.FullName = model.FullName?.Trim();
+            model.Email = model.Email?.Trim().ToLowerInvariant();
+            string email = model.Email ?? "";
             if (ModelState.IsValid)
             {
                 int existing = await _db.CountAsync(
                     "SELECT COUNT(*) FROM Users WHERE Email = @email AND UserId <> @id", ("@email", email), ("@id", id));
                 if (existing > 0) ModelState.AddModelError("Email", "This email is already used by another user.");
+                if (!await RoleExists(model.RoleId)) ModelState.AddModelError("RoleId", "Please select a valid role.");
             }
 
             // The administrator cannot remove his own access
@@ -128,6 +139,12 @@ namespace WLAMS.Controllers
             if (id == User.GetUserId())
             {
                 TempData["Error"] = "You cannot deactivate your own account.";
+                return RedirectToAction("Index");
+            }
+
+            if (await Find(id) == null)
+            {
+                TempData["Error"] = "The selected user could not be found.";
                 return RedirectToAction("Index");
             }
 

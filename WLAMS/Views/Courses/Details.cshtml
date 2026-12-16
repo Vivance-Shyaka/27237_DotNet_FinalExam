@@ -6,22 +6,37 @@
     bool isOwner = User.IsInRole("Instructor");
     bool isAdmin = User.IsInRole("Administrator");
 }
-<div class="page-title">
-    <h2>@course.Title
+<section class="course-detail-hero mb-4">
+    <div class="course-detail-copy">
+        <div class="course-eyebrow">@course.CategoryName <span>•</span> COURSE DETAILS</div>
+        <h1>@course.Title</h1>
+        <p>@course.Description</p>
+        <div class="course-meta">
+            <span><strong>@Model.Modules.Count</strong> modules</span>
+            <span><strong>@Model.Modules.Sum(m => m.Lessons.Count)</strong> lessons</span>
+            <span><strong>@Model.EnrolledCount</strong> learners</span>
+        </div>
+    </div>
+    <div class="course-detail-status">
         @if (course.IsPublished) { <span class="badge bg-success">Published</span> }
-        else { <span class="badge bg-secondary">Draft</span> }
-    </h2>
-    <p class="text-muted mb-0">@course.CategoryName &middot; Instructor: @course.InstructorName &middot; @Model.EnrolledCount enrolled</p>
-</div>
+        else { <span class="badge bg-warning text-dark">Draft</span> }
+        <small>Instructor</small>
+        <strong>@course.InstructorName</strong>
+    </div>
+</section>
 
-<div class="card mb-4"><div class="card-body">
-    <p>@course.Description</p>
+<section class="course-action-bar mb-4">
+    <div>
+        <span class="action-label">Ready to learn?</span>
+        <span class="action-copy">Work through each module at your own pace.</span>
+    </div>
+    <div class="course-actions">
 
     @if (isLearner)
     {
         @if (Model.IsEnrolled)
         {
-            <a asp-controller="Study" asp-action="Index" asp-route-courseId="@course.CourseId" class="btn btn-primary">Go to the course</a>
+            <a asp-controller="Study" asp-action="Index" asp-route-courseId="@course.CourseId" class="btn btn-primary">Continue learning</a>
         }
         else
         {
@@ -42,10 +57,11 @@
         }
         <a asp-action="Delete" asp-route-id="@course.CourseId" class="btn btn-outline-danger">Delete</a>
     }
-</div></div>
+</div>
+</section>
 
-<div class="d-flex justify-content-between align-items-center mb-2">
-    <h4 class="mb-0">Modules and lessons</h4>
+<div class="section-heading mb-3">
+    <div><span class="section-kicker">COURSE CONTENT</span><h2>Modules and lessons</h2></div>
     @if (isOwner)
     {
         <a asp-controller="Modules" asp-action="Create" asp-route-courseId="@course.CourseId" class="btn btn-sm btn-primary">Add module</a>
@@ -53,9 +69,13 @@
 </div>
 @foreach (var m in Model.Modules)
 {
-    <div class="card mb-2"><div class="card-body">
+    <div class="module-card mb-3">
+        <div class="module-header">
+            <div class="module-number">@m.SortOrder.ToString("00")</div>
+            <div><span class="section-kicker">MODULE @m.SortOrder</span><h3>@m.Title</h3></div>
+        </div>
+        <div class="module-body">
         <div class="d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">@m.SortOrder. @m.Title</h5>
             @if (isOwner)
             {
                 <div>
@@ -68,8 +88,8 @@
         <ul class="list-group list-group-flush mt-2">
         @foreach (var l in m.Lessons)
         {
-            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                <span>@l.SortOrder. @l.Title <span class="text-muted small">(@l.LessonType)</span></span>
+            <li class="lesson-row d-flex justify-content-between align-items-center">
+                <span><span class="lesson-index">@l.SortOrder.ToString("00")</span><strong>@l.Title</strong> <span class="lesson-type">@l.LessonType</span></span>
                 @if (isOwner)
                 {
                     <span>
@@ -79,23 +99,24 @@
                 }
             </li>
         }
-        @if (!m.Lessons.Any()) { <li class="list-group-item text-muted px-0">No lessons in this module yet.</li> }
+            <li class="lesson-row empty-state">No lessons in this module yet.</li>
         </ul>
-    </div></div>
+        </div>
+    </div>
 }
 @if (!Model.Modules.Any()) { <p class="text-muted">This course has no modules yet.</p> }
 
-<div class="d-flex justify-content-between align-items-center mt-4 mb-2">
-    <h4 class="mb-0">Quizzes</h4>
+<div class="section-heading mt-5 mb-3">
+    <div><span class="section-kicker">CHECK YOUR PROGRESS</span><h2>Quizzes</h2></div>
     @if (isOwner)
     {
         <a asp-controller="Quizzes" asp-action="Create" asp-route-courseId="@course.CourseId" class="btn btn-sm btn-primary">Add quiz</a>
     }
 </div>
-<div class="card"><ul class="list-group list-group-flush">
+<div class="quiz-list">
     @foreach (var q in Model.Quizzes)
     {
-        <li class="list-group-item d-flex justify-content-between align-items-center">
+        <div class="quiz-row d-flex justify-content-between align-items-center">
             <span>@q.Title
                 @if (q.IsPublished) { <span class="badge bg-success">Published</span> } else { <span class="badge bg-secondary">Draft</span> }
             </span>
@@ -103,8 +124,8 @@
             {
                 <a asp-controller="Quizzes" asp-action="Details" asp-route-id="@q.QuizId" class="btn btn-sm btn-outline-primary">Open</a>
             }
-        </li>
+        </div>
     }
-    @if (!Model.Quizzes.Any()) { <li class="list-group-item text-muted">No quizzes.</li> }
-</ul></div>
+    @if (!Model.Quizzes.Any()) { <div class="quiz-row empty-state">No quizzes available yet.</div> }
+</div>
 <a asp-action="Index" class="btn btn-outline-secondary mt-3">Back to courses</a>

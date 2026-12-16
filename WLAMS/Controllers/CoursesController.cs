@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using WLAMS.Data;
 using WLAMS.Models;
+using WLAMS.Services;
 
 namespace WLAMS.Controllers
 {
@@ -10,10 +11,12 @@ namespace WLAMS.Controllers
     public class CoursesController : Controller
     {
         private readonly Db _db;
+        private readonly ILearningService _learning;
 
-        public CoursesController(Db db)
+        public CoursesController(Db db, ILearningService learning)
         {
             _db = db;
+            _learning = learning;
         }
 
         private async Task LoadCategories(int? selected = null)
@@ -90,7 +93,7 @@ namespace WLAMS.Controllers
             var model = new CourseDetailsViewModel
             {
                 Course = course,
-                Modules = await Helpers.LoadModules(_db, id),
+                Modules = await _learning.LoadModulesAsync(id),
                 Quizzes = await _db.ListAsync(quizSql, Mappers.Quiz, ("@id", id)),
                 EnrolledCount = await _db.CountAsync("SELECT COUNT(*) FROM Enrollments WHERE CourseId = @id", ("@id", id))
             };
@@ -234,7 +237,7 @@ namespace WLAMS.Controllers
 
             foreach (var row in rows)
             {
-                var p = await Helpers.GetProgress(_db, row.EnrollmentId, id);
+                var p = await _learning.GetProgressAsync(row.EnrollmentId, id);
                 row.Done = p.done;
                 row.Total = p.total;
                 row.Percent = p.percent;

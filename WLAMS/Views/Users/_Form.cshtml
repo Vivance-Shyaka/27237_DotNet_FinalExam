@@ -1,19 +1,19 @@
 @model UserFormViewModel
-<div asp-validation-summary="All" class="text-danger"></div>
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
 <input type="hidden" asp-for="UserId" />
 <div class="mb-3">
     <label asp-for="FullName" class="form-label"></label>
-    <input asp-for="FullName" class="form-control" />
+    <input asp-for="FullName" class="form-control" autocomplete="name" placeholder="Full name" />
     <span asp-validation-for="FullName" class="text-danger"></span>
 </div>
 <div class="mb-3">
     <label asp-for="Email" class="form-label"></label>
-    <input asp-for="Email" class="form-control" />
+    <input asp-for="Email" class="form-control" autocomplete="email" placeholder="you@example.com" />
     <span asp-validation-for="Email" class="text-danger"></span>
 </div>
 <div class="mb-3">
     <label asp-for="Password" class="form-label"></label>
-    <input asp-for="Password" class="form-control" />
+    <input asp-for="Password" class="form-control" autocomplete="new-password" placeholder="Leave empty when editing to keep it" />
     <span asp-validation-for="Password" class="text-danger"></span>
 </div>
 <div class="mb-3">

@@ -1,16 +1,19 @@
 using Microsoft.AspNetCore.Mvc;
 using WLAMS.Data;
 using WLAMS.Models;
+using WLAMS.Services;
 
 namespace WLAMS.Controllers
 {
     public class HomeController : Controller
     {
         private readonly Db _db;
+        private readonly ILearningService _learning;
 
-        public HomeController(Db db)
+        public HomeController(Db db, ILearningService learning)
         {
             _db = db;
+            _learning = learning;
         }
 
         public async Task<IActionResult> Index()
@@ -22,7 +25,7 @@ namespace WLAMS.Controllers
 
             if (User.IsInRole("Learner"))
             {
-                model.MyCourses = await Helpers.GetMyCourses(_db, userId);
+                model.MyCourses = await _learning.GetMyCoursesAsync(userId);
                 model.RecentAttempts = await _db.ListAsync(
                     Mappers.AttemptSql + "WHERE a.LearnerId = @userId AND a.SubmittedAt IS NOT NULL ORDER BY a.SubmittedAt DESC LIMIT 5",
                     Mappers.Attempt, ("@userId", userId));
