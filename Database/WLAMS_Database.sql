@@ -1,17 +1,9 @@
-/* =====================================================================
-   WLAMS - Web-Based Learning and Assessment Management System
-   Student : Vivance SHYAKA   ID: 27237
-   Database: wlams_27237      Server: MariaDB / MySQL (XAMPP)
-   How to use: phpMyAdmin -> Import tab -> choose this file -> Import.
-   It creates the database, the tables and the sample data.
-   ===================================================================== */
 
--- Step 1: create the database (only if it does not exist yet)
 CREATE DATABASE IF NOT EXISTS wlams_27237
     CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE wlams_27237;
 
--- Step 2: drop old tables (so the script can be run again)
+
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS Answers;
 DROP TABLE IF EXISTS Attempts;
@@ -27,20 +19,13 @@ DROP TABLE IF EXISTS Users;
 DROP TABLE IF EXISTS Roles;
 SET FOREIGN_KEY_CHECKS = 1;
 
-/* ---------------------------------------------------------------------
-   Step 3: tables
-   PRIMARY KEY = unique id of each row
-   FOREIGN KEY = link to a row in another table (relationship)
-   UNIQUE      = stops duplicates (e.g. two users with the same email)
-   --------------------------------------------------------------------- */
 
--- FR-1.5 / FR-8.2 : the three roles of the SRS
 CREATE TABLE Roles (
     RoleId   INT AUTO_INCREMENT PRIMARY KEY,
     RoleName VARCHAR(30) NOT NULL UNIQUE          -- Learner, Instructor, Administrator
 );
 
--- FR-1.x / FR-8.1 : all people who use the system
+
 CREATE TABLE Users (
     UserId       INT AUTO_INCREMENT PRIMARY KEY,
     FullName     VARCHAR(100) NOT NULL,
@@ -52,14 +37,14 @@ CREATE TABLE Users (
     CONSTRAINT FK_Users_Roles FOREIGN KEY (RoleId) REFERENCES Roles(RoleId)
 );
 
--- FR-8.3 : course categories managed by the Administrator
+
 CREATE TABLE Categories (
     CategoryId   INT AUTO_INCREMENT PRIMARY KEY,
     CategoryName VARCHAR(80) NOT NULL UNIQUE,
     Description  VARCHAR(300) NULL
 );
 
--- FR-2.1 / FR-2.4 : courses created by instructors
+
 CREATE TABLE Courses (
     CourseId     INT AUTO_INCREMENT PRIMARY KEY,
     Title        VARCHAR(150) NOT NULL,
@@ -72,7 +57,7 @@ CREATE TABLE Courses (
     CONSTRAINT FK_Courses_Users      FOREIGN KEY (InstructorId) REFERENCES Users(UserId)
 );
 
--- FR-2.2 : a course has modules
+
 CREATE TABLE Modules (
     ModuleId  INT AUTO_INCREMENT PRIMARY KEY,
     CourseId  INT NOT NULL,
@@ -81,32 +66,31 @@ CREATE TABLE Modules (
     CONSTRAINT FK_Modules_Courses FOREIGN KEY (CourseId) REFERENCES Courses(CourseId) ON DELETE CASCADE
 );
 
--- FR-2.2 : a module has lessons (text, video or document)
 CREATE TABLE Lessons (
     LessonId   INT AUTO_INCREMENT PRIMARY KEY,
     ModuleId   INT NOT NULL,
     Title      VARCHAR(150) NOT NULL,
     LessonType VARCHAR(20) NOT NULL,
-    Content    TEXT NOT NULL,                     -- the text, or the link of the video / document
+    Content    TEXT NOT NULL,                    
     SortOrder  INT NOT NULL DEFAULT 1,
     CONSTRAINT CK_Lessons_Type CHECK (LessonType IN ('Text','Video','Document')),
     CONSTRAINT FK_Lessons_Modules FOREIGN KEY (ModuleId) REFERENCES Modules(ModuleId) ON DELETE CASCADE
 );
 
--- FR-3.3 / FR-4.4 : a learner enrols in a course
+
 CREATE TABLE Enrollments (
     EnrollmentId INT AUTO_INCREMENT PRIMARY KEY,
     CourseId     INT NOT NULL,
     LearnerId    INT NOT NULL,
     EnrolledAt   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    LastLessonId INT NULL,                        -- the last lesson opened ("continue where you stopped")
+    LastLessonId INT NULL,                    
     CONSTRAINT FK_Enrollments_Courses FOREIGN KEY (CourseId)     REFERENCES Courses(CourseId) ON DELETE CASCADE,
     CONSTRAINT FK_Enrollments_Users   FOREIGN KEY (LearnerId)    REFERENCES Users(UserId),
     CONSTRAINT FK_Enrollments_Lessons FOREIGN KEY (LastLessonId) REFERENCES Lessons(LessonId) ON DELETE SET NULL,
-    CONSTRAINT UQ_Enrollment UNIQUE (CourseId, LearnerId)      -- a learner cannot enrol twice
+    CONSTRAINT UQ_Enrollment UNIQUE (CourseId, LearnerId)     
 );
 
--- FR-4.2 / FR-4.3 : lessons marked complete (used to compute the progress %)
+
 CREATE TABLE LessonProgress (
     ProgressId   INT AUTO_INCREMENT PRIMARY KEY,
     EnrollmentId INT NOT NULL,
@@ -117,7 +101,7 @@ CREATE TABLE LessonProgress (
     CONSTRAINT UQ_Progress UNIQUE (EnrollmentId, LessonId)
 );
 
--- FR-5.1 / FR-5.4 / FR-5.5 : quizzes of a course
+
 CREATE TABLE Quizzes (
     QuizId           INT AUTO_INCREMENT PRIMARY KEY,
     CourseId         INT NOT NULL,
@@ -129,7 +113,7 @@ CREATE TABLE Quizzes (
     CONSTRAINT FK_Quizzes_Courses FOREIGN KEY (CourseId) REFERENCES Courses(CourseId) ON DELETE CASCADE
 );
 
--- FR-5.2 / FR-5.3 : questions (multiple-choice, true/false, short-answer)
+
 CREATE TABLE Questions (
     QuestionId    INT AUTO_INCREMENT PRIMARY KEY,
     QuizId        INT NOT NULL,
@@ -145,7 +129,6 @@ CREATE TABLE Questions (
     CONSTRAINT FK_Questions_Quizzes FOREIGN KEY (QuizId) REFERENCES Quizzes(QuizId) ON DELETE CASCADE
 );
 
--- FR-6.x : one attempt = one time a learner takes a quiz
 CREATE TABLE Attempts (
     AttemptId     INT AUTO_INCREMENT PRIMARY KEY,
     QuizId        INT NOT NULL,
@@ -159,7 +142,7 @@ CREATE TABLE Attempts (
     CONSTRAINT FK_Attempts_Users   FOREIGN KEY (LearnerId) REFERENCES Users(UserId)
 );
 
--- FR-6.6 / FR-7.2 : the answer given to each question
+
 CREATE TABLE Answers (
     AnswerId     INT AUTO_INCREMENT PRIMARY KEY,
     AttemptId    INT NOT NULL,
@@ -170,11 +153,7 @@ CREATE TABLE Answers (
     CONSTRAINT FK_Answers_Questions FOREIGN KEY (QuestionId) REFERENCES Questions(QuestionId) ON DELETE CASCADE
 );
 
-/* ---------------------------------------------------------------------
-   Step 4: sample data for testing
-   Every sample user has the password:  Pass@123
-   (stored as a SHA-256 hash, the same way the application will do it)
-   --------------------------------------------------------------------- */
+
 
 INSERT INTO Roles (RoleName) VALUES ('Learner'), ('Instructor'), ('Administrator');
 -- RoleId: 1 = Learner, 2 = Instructor, 3 = Administrator
@@ -184,7 +163,7 @@ INSERT INTO Users (FullName, Email, PasswordHash, RoleId) VALUES
  ('Patrick Instructor', 'instructor@wlams.com', SHA2('Pass@123', 256), 2),
  ('Alice Learner',      'alice@wlams.com',      SHA2('Pass@123', 256), 1),
  ('Bob Learner',        'bob@wlams.com',        SHA2('Pass@123', 256), 1);
--- UserId: 1 admin, 2 instructor, 3 Alice, 4 Bob
+
 
 INSERT INTO Categories (CategoryName, Description) VALUES
  ('Programming', 'Courses about writing software'),
@@ -195,13 +174,13 @@ INSERT INTO Courses (Title, Description, CategoryId, InstructorId, IsPublished) 
  ('Introduction to C#', 'Learn the basics of the C# language: variables, conditions, loops and methods.', 1, 2, 1),
  ('SQL for Beginners',  'Learn to create tables and write SELECT, INSERT, UPDATE and DELETE statements.', 2, 2, 1),
  ('Computer Networks',  'A draft course that is not visible to learners yet.',                           3, 2, 0);
--- CourseId: 1 C#, 2 SQL, 3 Networks (unpublished)
+
 
 INSERT INTO Modules (CourseId, Title, SortOrder) VALUES
  (1, 'Getting Started', 1),
  (1, 'Control Flow',    2),
  (2, 'Tables and Data', 1);
--- ModuleId: 1, 2 (C#), 3 (SQL)
+
 
 INSERT INTO Lessons (ModuleId, Title, LessonType, Content, SortOrder) VALUES
  (1, 'What is C#?',        'Text',     'C# is a modern, object-oriented language created by Microsoft. It is used to build web, desktop and mobile applications.', 1),
@@ -210,20 +189,20 @@ INSERT INTO Lessons (ModuleId, Title, LessonType, Content, SortOrder) VALUES
  (2, 'Loops (video)',      'Video',    'https://www.youtube.com/watch?v=GhQdlIFylQ8', 2),
  (3, 'Creating a table',   'Text',     'CREATE TABLE defines the columns, data types and the primary key of a table.', 1),
  (3, 'SQL cheat sheet',    'Document', 'https://www.w3schools.com/sql/sql_quickref.asp', 2);
--- LessonId 1-4 belong to the C# course, 5-6 to the SQL course
+
 
 INSERT INTO Enrollments (CourseId, LearnerId, LastLessonId) VALUES
- (1, 3, 2),      -- Alice in C#, last opened lesson 2
- (2, 3, NULL),   -- Alice in SQL
- (1, 4, NULL);   -- Bob in C#
+ (1, 3, 2),      
+ (2, 3, NULL),   
+ (1, 4, NULL);  
 
 INSERT INTO LessonProgress (EnrollmentId, LessonId) VALUES
  (1, 1),
- (1, 2);         -- Alice completed 2 of 4 lessons of C# = 50 %
+ (1, 2);       
 
 INSERT INTO Quizzes (CourseId, Title, TimeLimitMinutes, PassingMark, MaxAttempts, IsPublished) VALUES
  (1, 'C# Basics Quiz', 10, 5, 2, 1);
--- QuizId 1
+
 
 INSERT INTO Questions (QuizId, QuestionText, QuestionType, OptionA, OptionB, OptionC, OptionD, CorrectAnswer, Marks) VALUES
  (1, 'Which company created C#?',                                   'MultipleChoice', 'Google', 'Microsoft', 'Apple', 'Oracle', 'B', 2),
@@ -231,10 +210,9 @@ INSERT INTO Questions (QuizId, QuestionText, QuestionType, OptionA, OptionB, Opt
  (1, 'The "if" statement runs code only when a condition is true.', 'TrueFalse',      NULL, NULL, NULL, NULL, 'True', 1),
  (1, 'In your own words, what is a loop?',                          'ShortAnswer',    NULL, NULL, NULL, NULL, NULL, 5);
 
--- One finished attempt of Alice (short answer still waiting for the instructor)
+
 INSERT INTO Attempts (QuizId, LearnerId, StartedAt, SubmittedAt, Score, Passed, IsFullyGraded) VALUES
  (1, 3, DATE_SUB(NOW(), INTERVAL 30 MINUTE), DATE_SUB(NOW(), INTERVAL 22 MINUTE), 5, 0, 0);
--- AttemptId 1
 
 INSERT INTO Answers (AttemptId, QuestionId, AnswerText, MarksAwarded) VALUES
  (1, 1, 'B', 2),
@@ -242,7 +220,7 @@ INSERT INTO Answers (AttemptId, QuestionId, AnswerText, MarksAwarded) VALUES
  (1, 3, 'True', 1),
  (1, 4, 'A loop repeats a block of code many times.', NULL);
 
--- Step 5: quick check - you should see 3 roles, 4 users, 3 courses ...
+
 SELECT 'Roles' AS TableName, COUNT(*) AS Total FROM Roles
 UNION ALL SELECT 'Users', COUNT(*) FROM Users
 UNION ALL SELECT 'Categories', COUNT(*) FROM Categories

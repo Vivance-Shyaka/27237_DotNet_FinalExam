@@ -24,4 +24,4 @@ ASP.NET Core MVC (.NET 10), C#, MySql.Data (ADO.NET), MariaDB/MySQL on XAMPP
 - `appsettings.json` connection string
 - `Database/`    SQL script
 
-`git log --oneline` shows the commits.
+
